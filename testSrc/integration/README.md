@@ -129,3 +129,77 @@ in the test output, with a summary at the end; read those first when a run is sl
 - **The test can't find the Flutter SDK.** Check that `FLUTTER_SDK` is exported in the same shell, and use `--no-daemon`.
 - **Nothing happens in the IDE window.** You're probably running against a display that blocks synthetic input;
   `unset DISPLAY WAYLAND_DISPLAY` on Linux to run under Xvfb.
+
+## Agent-driven tests: quickstart
+
+The tests under `specs/` are produced and certified by an AI agent following the skills in
+`.agents/skills/agent-testing-*`. Each one comes with a one-page **spec** (what the user does, what must be true
+afterwards) and proof that the test **fails on a deliberately broken plugin and passes on the real one**. This section
+is the 15-minute path from a clean checkout to seeing that proof, and then to adding a test of your own.
+
+### 0. Check the harness on your machine (3 minutes)
+
+```bash
+export FLUTTER_SDK=~/develop/flutter      # your Flutter SDK
+unset DISPLAY WAYLAND_DISPLAY             # Linux only
+./gradlew --no-daemon integration --tests io.flutter.integrationTest.HarnessSelfCheckUITest
+python3 .agents/skills/agent-testing-run-integration-test/scripts/parse_run_result.py build/agent-testing/run-result.json --expect green
+```
+
+The last line must print `VALID-GREEN`. If it doesn't, nothing else here means anything yet: fix the environment
+first (see "If something goes wrong" above). The self-check is also the best first test to *read*: it is commented
+line by line.
+
+### 1. See a certified test go red and green (about 25 minutes, mostly waiting)
+
+Take `OpenProjectWithoutIdeaDirUITest` (spec: [`specs/open-project-without-idea-dir.md`](specs/open-project-without-idea-dir.md),
+flutter/flutter-intellij#8845). Build the plugin **without the fix** in a throwaway worktree, run the test against it,
+then against the real plugin:
+
+```bash
+ZIP=$(tool/agent-testing/build-broken-plugin.sh --repo flutter --revert e965bb8d9)      # prints the zip path; ~3 min
+DART_PLUGIN_VERSION=506.1.0 AGENT_TESTING_MODE=red ./gradlew --no-daemon integration \
+  --tests io.flutter.integrationTest.OpenProjectWithoutIdeaDirUITest -Pide.version=252.28238.7 -Pflutter.plugin.zip="$ZIP"
+python3 .agents/skills/agent-testing-run-integration-test/scripts/parse_run_result.py build/agent-testing/run-result.json --expect red --expect-oracle O2
+#   -> VALID-RED ... phase=ORACLE id=O2   (the welcome screen stayed; the plugin version is stamped "-broken-")
+DART_PLUGIN_VERSION=506.1.0 ./gradlew --no-daemon integration \
+  --tests io.flutter.integrationTest.OpenProjectWithoutIdeaDirUITest -Pide.version=252.28238.7
+python3 .agents/skills/agent-testing-run-integration-test/scripts/parse_run_result.py build/agent-testing/run-result.json --expect green
+#   -> VALID-GREEN
+```
+
+(`252.28238.7` is IntelliJ IDEA 2025.2, the build in the bug report; on 2026.2 the bug doesn't reproduce, which is
+why the spec pins it. `DART_PLUGIN_VERSION=506.1.0` is the last Dart plugin that runs on 2025.2.) The script, not a
+person reading logs, decides what counts as red: the plugin must be the broken one, every step before the trigger
+must have passed, and the failure must be an assertion in the oracle part the spec names.
+
+To watch the same two builds yourself instead of trusting the script, use **witness mode**:
+
+```bash
+tool/agent-testing/launch-ide.sh --label broken --ide-version 252.28238.7 --dart-version 506.1.0 \
+  --plugin-zip "$ZIP" --project /tmp/some_flutter_app --delete-idea-dir
+```
+
+It opens the IDE on your desktop only after verifying, from the IDE's own log, that it loaded the build you asked for.
+
+### 2. Add a test of your own: what to ask the agent
+
+Give the agent one of these, and point it at the skills:
+
+| You have | Say | Skill the agent follows | Output |
+|---|---|---|---|
+| A workflow in words ("open a project, run on Chrome, hot reload") | *write a spec for …* | `agent-testing-workflow-to-spec` | `specs/<name>.md`, or a rejection with the reason |
+| A bug report | *write a spec for issue #N* | `agent-testing-bug-to-spec` | spec whose oracle says what should happen |
+| A diff or PR | *add integration coverage for PR #N* | `agent-testing-change-to-spec` | spec(s) + a red-build strategy |
+| A spec | *author the test for `specs/<name>.md`* | `agent-testing-author-integration-test` | a test class, one `assertOracle` block per oracle part |
+| A test | *certify `<TestClass>`* | `agent-testing-run-integration-test` | red → green ×3, `run-result.json`s, an evidence report |
+
+Things the agent will do that are by design, not bugs: refuse workflows with no plugin code on the path (the
+"seam gate"); refuse to weaken an oracle to get a green; stop and ask you before touching the `idea.log` allowlist;
+park a test after three `mutant-survived` results instead of trying harder. Expect a certification to take 20–30
+minutes of IDE time when nothing needs repair.
+
+Where things are: catalog of Goals and their status in [`specs/README.md`](specs/README.md); things learned the hard
+way in [`specs/FINDINGS.md`](specs/FINDINGS.md); the design in
+[`.agents/design-docs/agent-integration-testing.md`](../../.agents/design-docs/agent-integration-testing.md); the
+harness manual in `.agents/skills/ui-test-reference/SKILL.md`.
