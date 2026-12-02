@@ -174,14 +174,18 @@ abstract class FlutterIdeUITest {
   /** The `<version>` in META-INF/plugin.xml of the plugin's main jar inside [zip]; what the IDE should report. */
   private fun pluginVersionInZip(zip: File): String? {
     ZipFile(zip).use { outer ->
-      val jarEntry = outer.entries().asSequence().firstOrNull {
-        Regex("""^[^/]+/lib/flutter-intellij[^/]*\.jar$""").matches(it.name) && !it.name.contains("searchableOptions")
-      } ?: return null
-      ZipInputStream(outer.getInputStream(jarEntry)).use { jar ->
-        generateSequence { jar.nextEntry }.forEach { e ->
-          if (e.name == "META-INF/plugin.xml") {
-            val xml = jar.readBytes().toString(Charsets.UTF_8)
-            return Regex("<version>([^<]*)</version>").find(xml)?.groupValues?.get(1)
+      // The main jar is the one under <plugin>/lib/ that carries META-INF/plugin.xml. It is found by content, not by
+      // name, because older revisions of the build name the jar after the project directory.
+      val libJars = outer.entries().asSequence()
+        .filter { Regex("""^[^/]+/lib/[^/]+\.jar$""").matches(it.name) && !it.name.contains("searchableOptions") }
+        .toList()
+      for (jarEntry in libJars) {
+        ZipInputStream(outer.getInputStream(jarEntry)).use { jar ->
+          generateSequence { jar.nextEntry }.forEach { e ->
+            if (e.name == "META-INF/plugin.xml") {
+              val xml = jar.readBytes().toString(Charsets.UTF_8)
+              return Regex("<version>([^<]*)</version>").find(xml)?.groupValues?.get(1)
+            }
           }
         }
       }
@@ -370,14 +374,20 @@ abstract class FlutterIdeUITest {
       driver.withContext(OnDispatcher.EDT) {
         val windows = driver.utility(AwtWindow::class).getWindows().filter { it.isShowing() }
         if (windows.isEmpty() || (!force && windows.any { it.isFocused() })) return@withContext
-        windows.forEach { window ->
+        fun raise(window: AwtWindow) {
           val wasOnTop = window.isAlwaysOnTop()
           window.setAlwaysOnTop(true)
           window.toFront()
           window.requestFocus()
           if (!wasOnTop) window.setAlwaysOnTop(false)
         }
-        println("Brought the IDE to the front (${windows.size} window(s))")
+        // Owners first, then the windows they own (dialogs, the non-modal Settings window on 2026.2), so a dialog a
+        // test is working in ends up on top of its frame and keeps the keyboard focus. Without a window manager
+        // (Xvfb) the order of these calls is the only thing that decides the stacking order.
+        val owned = windows.flatMap { w -> w.getOwnedWindows().filter { it.isShowing() } }
+        (windows - owned.toSet()).forEach(::raise)
+        owned.forEach(::raise)
+        println("Brought the IDE to the front (${windows.size} window(s), ${owned.size} owned on top)")
       }
     }.onFailure { println("Could not bring the IDE to the front: ${it.message}") }
   }
@@ -389,6 +399,7 @@ abstract class FlutterIdeUITest {
   @Remote("java.awt.Window")
   interface AwtWindow {
     fun getWindows(): List<AwtWindow>
+    fun getOwnedWindows(): List<AwtWindow>
     fun isShowing(): Boolean
     fun isFocused(): Boolean
     fun isAlwaysOnTop(): Boolean
