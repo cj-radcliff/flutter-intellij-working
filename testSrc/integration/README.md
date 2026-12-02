@@ -157,7 +157,8 @@ flutter/flutter-intellij#8845). Build the plugin **without the fix** in a throwa
 then against the real plugin:
 
 ```bash
-ZIP=$(tool/agent-testing/build-broken-plugin.sh --repo flutter --revert e965bb8d9)      # prints the zip path; ~3 min
+ZIP=$(tool/agent-testing/build-broken-plugin.sh --repo flutter --revert e965bb8d9 \
+      --patch testSrc/integration/specs/red-builds/open-project-without-idea-dir.import.patch)   # prints the zip path; ~3 min
 DART_PLUGIN_VERSION=506.1.0 AGENT_TESTING_MODE=red ./gradlew --no-daemon integration \
   --tests io.flutter.integrationTest.OpenProjectWithoutIdeaDirUITest -Pide.version=252.28238.7 -Pflutter.plugin.zip="$ZIP"
 python3 .agents/skills/agent-testing-run-integration-test/scripts/parse_run_result.py build/agent-testing/run-result.json --expect red --expect-oracle O2
@@ -168,7 +169,8 @@ python3 .agents/skills/agent-testing-run-integration-test/scripts/parse_run_resu
 #   -> VALID-GREEN
 ```
 
-(`252.28238.7` is IntelliJ IDEA 2025.2, the build in the bug report; on 2026.2 the bug doesn't reproduce, which is
+(The `--patch` restores one import the reverted code needs; the spec's certification plan names it. `252.28238.7` is
+IntelliJ IDEA 2025.2, the build in the bug report; on 2026.2 the bug doesn't reproduce, which is
 why the spec pins it. `DART_PLUGIN_VERSION=506.1.0` is the last Dart plugin that runs on 2025.2.) The script, not a
 person reading logs, decides what counts as red: the plugin must be the broken one, every step before the trigger
 must have passed, and the failure must be an assertion in the oracle part the spec names.

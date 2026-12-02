@@ -101,8 +101,10 @@ the Flutter toolbar (device selector) is present.
 ## Certification plan
 
 - **Red build:** `HEAD` with the fix reverted by the runner (closed issue):
-  `build-broken-plugin.sh --repo flutter --revert e965bb8d9`, plus a one-line
-  patch restoring the `ProjectManager` import the reverted code needs.
+  `build-broken-plugin.sh --repo flutter --revert e965bb8d9 --patch
+  testSrc/integration/specs/red-builds/open-project-without-idea-dir.import.patch`
+  (the patch restores the one `ProjectManager` import the reverted code needs;
+  without it the broken build doesn't compile).
   Expected failure: `O2` (no project opens within 3 minutes, or it opens
   without the Flutter module), after steps 1–2 and `O1` complete. Both are the
   report's "project should open … with Flutter module type set" not happening.
