@@ -6,9 +6,13 @@
 
 package io.flutter.integrationTest
 
+import com.intellij.driver.client.Remote
+import com.intellij.driver.client.utility
+import com.intellij.driver.model.OnDispatcher
 import com.intellij.driver.sdk.ActionManager
 import com.intellij.driver.sdk.ui.components.UiComponent.Companion.waitFound
 import com.intellij.driver.sdk.ui.components.common.toolwindows.projectView
+import io.flutter.integrationTest.utils.FreezeDetector
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Assertions.assertNotNull
@@ -183,5 +187,50 @@ class HarnessSelfCheckUITest : ExistingProjectUITest("harness_check") {
         assertTrue(!console.contains("Exception") && !console.contains("Error:"), "a console shows an error: $console")
       }
     }
+  }
+
+  /** `java.lang.Thread`'s static `sleep`, callable inside the IDE through Driver. */
+  @Remote("java.lang.Thread")
+  interface ThreadRef {
+    fun sleep(millis: Long)
+  }
+
+  /**
+   * The freeze detector's own red and green: block the IDE's EDT on purpose for 20 s and check that thread dumps
+   * taken from outside confirm it (two dumps at least 5 s apart with `AWT-EventQueue-0` in the blocking frame); then,
+   * once the EDT is free again, check that fresh dumps do not. This is what makes a `FREEZE` result from
+   * [assertNoFreeze] worth trusting: the dumps really come from the IDE process, and the confirmation rule separates a
+   * hang from a thread that merely passed through a frame. The deliberate block is harmless: nothing else is using
+   * the IDE while it sleeps, and the test waits for it to end before closing the IDE.
+   */
+  @Test
+  fun freezeDetectorConfirmsABlockedEdtAndClearsAfterwards() {
+    startIdeOnProject()
+    val jvm = FreezeDetector.ideJvm(context.paths.testHome)
+    assertNotNull(jvm, "no IDE JVM found: a java process under ide-tests for ${context.paths.testHome}")
+    val edt = "AWT-EventQueue-0"
+    val frame = Regex("""java\.lang\.Thread\.sleep""")
+
+    // Block the EDT from a worker thread: the Driver call itself blocks until the sleep ends.
+    val blocker = Thread({
+      runCatching { driver.withContext(OnDispatcher.EDT) { driver.utility(ThreadRef::class).sleep(20_000) } }
+        .onFailure { println("EDT block call ended with: ${it.message}") }
+    }, "edt-blocker").apply { isDaemon = true; start() }
+
+    Thread.sleep(3_000)
+    val during = (1..3).map { i ->
+      FreezeDetector.dump(jvm!!, context.ide.installationPath).also { s ->
+        println("self-check dump $i: $edt ${s.blockedFrame(edt, frame)?.let { "in $it" } ?: "not in Thread.sleep"}")
+        Thread.sleep(5_000)
+      }
+    }
+    assertTrue(FreezeDetector.confirmed(during, edt, frame),
+               "a 20 s EDT block was not confirmed by 3 dumps 5 s apart: ${during.map { it.blockedFrame(edt, frame) ?: "-" }}")
+
+    blocker.join(30_000)
+    assertTrue(!blocker.isAlive, "the deliberate EDT block did not end")
+    val after = (1..2).map { FreezeDetector.dump(jvm!!, context.ide.installationPath).also { Thread.sleep(5_000) } }
+    assertTrue(!FreezeDetector.confirmed(after, edt, frame),
+               "the EDT still looks blocked in Thread.sleep after the block ended: ${after.map { it.blockedFrame(edt, frame) }}")
   }
 }

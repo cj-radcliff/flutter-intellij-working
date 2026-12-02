@@ -406,7 +406,7 @@ intellijPlatformTesting.testIde.register("integration") {
     // DART_PLUGIN_VERSION=506.1.0 kept installing a Dart plugin IU 262 can't load. Reading them through `providers`
     // also makes them configuration cache inputs, so changing one invalidates the cache.
     listOf(
-      "FLUTTER_SDK", "DART_PLUGIN_VERSION", "DART_PLUGIN_ZIP", "LSP4IJ_PLUGIN_VERSION", "FLUTTER_UI_TEST_WITHOUT_PLUGIN",
+      "FLUTTER_SDK", "FLUTTER_SDK_2", "DART_PLUGIN_VERSION", "DART_PLUGIN_ZIP", "LSP4IJ_PLUGIN_VERSION", "FLUTTER_UI_TEST_WITHOUT_PLUGIN",
       "AGENT_TESTING_MODE", "AGENT_TESTING_PROBE", "KEEP_TEST_PROJECT", "KEEP_IDE_OPEN_MINUTES",
       "WALKTHROUGH_STEP_PAUSE_MS", "WALKTHROUGH_STEPS_FILE",
     ).forEach { name ->

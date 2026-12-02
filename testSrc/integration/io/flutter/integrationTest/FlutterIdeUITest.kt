@@ -20,6 +20,7 @@ import com.intellij.ide.starter.coroutine.CommonScope
 import com.intellij.ide.starter.driver.engine.BackgroundRun
 import com.intellij.ide.starter.ide.IDETestContext
 import io.flutter.integrationTest.utils.DartPluginSelection
+import io.flutter.integrationTest.utils.FreezeDetector
 import io.flutter.integrationTest.utils.IdeLog
 import io.flutter.integrationTest.utils.Platform
 import io.flutter.integrationTest.utils.RunResult
@@ -293,6 +294,97 @@ abstract class FlutterIdeUITest {
     require(Regex("O[1-9]").matches(id)) { "oracle id must be O1..O9, got '$id'" }
     println("Oracle $id: $description")
     return result.record(Phase.ORACLE, RunResult.Entry(id, description), result.oracles, block)
+  }
+
+  /**
+   * The freeze oracle for part [id] of a spec whose Requirements say the IDE must not hang. Runs [trigger] (the user
+   * action that used to freeze the IDE) on a worker thread while a watcher takes a thread dump of the IDE's JVM
+   * every [gap], then waits up to [budget] for the trigger to return.
+   *
+   * The run **fails as a confirmed freeze** when at least two dumps at least 5 s apart show [thread] in a frame
+   * matching [frame] (the blocked frame the spec names, for example `FlutterSettingsConfigurable.*Semaphore`):
+   * `run-result.json` gets `failurePhase: FREEZE` and `freeze.confirmed: true`, which the classifier accepts as a
+   * valid red. A trigger that merely overruns [budget] without that frame is an unconfirmed freeze (`confirmed:
+   * false`): a timeout, not a proof. When the trigger returns in time and no dump matched, the part passes and the
+   * number of dumps taken is recorded. Dumps are saved under `build/agent-testing/freeze/<test>-<id>/` either way.
+   *
+   * Dumps come from `jstack` on the IDE process, not from Driver, because a frozen EDT blocks every Driver UI call;
+   * for the same reason [trigger] must not be followed by Driver UI calls inside this block. Put the post-trigger
+   * checks in the next oracle part.
+   */
+  protected fun assertNoFreeze(
+    id: String,
+    description: String,
+    frame: Regex,
+    thread: String = "AWT-EventQueue-0",
+    budget: Duration = 60.seconds,
+    gap: Duration = 5.seconds,
+    trigger: () -> Unit,
+  ) {
+    require(Regex("O[1-9]").matches(id)) { "oracle id must be O1..O9, got '$id'" }
+    println("Oracle $id (freeze watch, ${budget.inWholeSeconds}s budget, frame /$frame/ on $thread): $description")
+    val entry = RunResult.Entry(id, description)
+    result.record(Phase.ORACLE, entry, result.oracles) {
+      val jvm = FreezeDetector.ideJvm(context.paths.testHome) ?: error("freeze oracle: no IDE JVM found (a java process under ide-tests for ${context.paths.testHome})")
+      val ideHome = runCatching { context.ide.installationPath }.getOrNull()
+      val dumpDir = RunResult.defaultPath().parent.resolve("freeze").resolve("${javaClass.simpleName}-$id")
+      Files.createDirectories(dumpDir)
+      val samples = java.util.Collections.synchronizedList(mutableListOf<FreezeDetector.Sample>())
+      val stop = java.util.concurrent.atomic.AtomicBoolean(false)
+
+      val watcher = Thread({
+        // Let the trigger's click land before the first dump, then sample until told to stop.
+        Thread.sleep(gap.inWholeMilliseconds)
+        while (!stop.get()) {
+          runCatching { FreezeDetector.dump(jvm, ideHome) }
+            .onSuccess { s ->
+              samples += s
+              Files.writeString(dumpDir.resolve("dump-%02d.txt".format(samples.size)), s.text)
+              val hit = s.blockedFrame(thread, frame)
+              println("freeze watch: dump ${samples.size} at ${s.at}: $thread ${if (hit != null) "in $hit" else "not in the watched frame"}")
+            }
+            .onFailure { println("freeze watch: dump failed: ${it.message}") }
+          Thread.sleep(gap.inWholeMilliseconds)
+        }
+      }, "freeze-watch-$id").apply { isDaemon = true; start() }
+
+      val worker = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "freeze-trigger-$id").apply { isDaemon = true } }
+      val future = worker.submit { trigger() }
+      var triggerError: Throwable? = null
+      var timedOut = false
+      try {
+        future.get(budget.inWholeMilliseconds, java.util.concurrent.TimeUnit.MILLISECONDS)
+      }
+      catch (e: java.util.concurrent.TimeoutException) {
+        timedOut = true
+      }
+      catch (e: java.util.concurrent.ExecutionException) {
+        triggerError = e.cause ?: e
+      }
+      finally {
+        stop.set(true)
+        worker.shutdownNow()
+      }
+      // One more dump after the budget, so a hang that started late still has two samples to compare.
+      if (timedOut) runCatching { FreezeDetector.dump(jvm, ideHome) }.onSuccess { samples += it; Files.writeString(dumpDir.resolve("dump-%02d.txt".format(samples.size)), it.text) }
+
+      val snapshot = samples.toList()
+      val confirmed = FreezeDetector.confirmed(snapshot, thread, frame)
+      val matchedFrame = snapshot.firstNotNullOfOrNull { it.blockedFrame(thread, frame) } ?: frame.pattern
+      result.freeze = RunResult.Freeze(confirmed, thread, matchedFrame, snapshot.size)
+      when {
+        confirmed -> {
+          result.fail(Phase.FREEZE, id, "$thread frozen in $matchedFrame (${snapshot.count { it.blockedFrame(thread, frame) != null }} of ${snapshot.size} dumps over ${budget.inWholeSeconds}s); dumps in $dumpDir")
+          throw AssertionError("Freeze confirmed: $thread parked in '$matchedFrame' in ${snapshot.count { it.blockedFrame(thread, frame) != null }} dumps ${gap.inWholeSeconds}s apart. Dumps: $dumpDir")
+        }
+        timedOut -> {
+          result.fail(Phase.FREEZE, id, "trigger did not return within ${budget.inWholeSeconds}s and no dump showed $thread in /$frame/ (${snapshot.size} dumps); not a confirmed freeze; dumps in $dumpDir")
+          throw AssertionError("The trigger did not return within ${budget.inWholeSeconds}s, but none of ${snapshot.size} thread dumps showed $thread in '$frame'. Unconfirmed freeze (a hang somewhere else, or a slow step). Dumps: $dumpDir")
+        }
+        triggerError != null -> throw triggerError
+        else -> println("Oracle $id: trigger returned in time; ${snapshot.size} dump(s), $thread never in the watched frame")
+      }
+    }
   }
 
   /**
