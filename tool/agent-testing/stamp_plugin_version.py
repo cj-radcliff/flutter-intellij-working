@@ -22,14 +22,25 @@ import re
 import sys
 import zipfile
 
-MAIN_JAR = re.compile(r"^[^/]+/lib/flutter-intellij[^/]*\.jar$")
+LIB_JAR = re.compile(r"^[^/]+/lib/[^/]+\.jar$")
 VERSION = re.compile(r"<version>([^<]*)</version>")
 
 
 def find_main_jar(outer):
-    names = [n for n in outer.namelist() if MAIN_JAR.match(n) and "searchableOptions" not in n]
+    """The plugin's main jar: the one under <plugin>/lib/ that carries META-INF/plugin.xml. Found by content, not by
+    name, because older revisions of the build name the jar after the project directory."""
+    names = []
+    for n in outer.namelist():
+        if not LIB_JAR.match(n) or "searchableOptions" in n:
+            continue
+        try:
+            with zipfile.ZipFile(io.BytesIO(outer.read(n))) as jar:
+                if "META-INF/plugin.xml" in jar.namelist():
+                    names.append(n)
+        except zipfile.BadZipFile:
+            continue
     if len(names) != 1:
-        sys.exit(f"expected exactly one main jar matching {MAIN_JAR.pattern}, found {names}")
+        sys.exit(f"expected exactly one jar with META-INF/plugin.xml under <plugin>/lib/, found {names}")
     return names[0]
 
 

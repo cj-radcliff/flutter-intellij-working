@@ -74,7 +74,10 @@ esac
 repo_path="$(realpath "$repo_path")"
 mkdir -p "$out"
 stamp="$(date +%Y%m%d-%H%M%S)"
-wt="$(mktemp -d "${TMPDIR:-/tmp}/agent-testing-wt.XXXXXX")"
+# The worktree is a directory named like the repository inside a temp dir: older revisions of the build name the
+# plugin archive and its main jar after the project directory, and the IDE-side identity gate relies on that name.
+wt_parent="$(mktemp -d "${TMPDIR:-/tmp}/agent-testing-wt.XXXXXX")"
+wt="$wt_parent/$(basename "$repo_path")"
 log() { echo "[build-broken-plugin] $*" >&2; }
 
 cleanup() {
@@ -83,6 +86,7 @@ cleanup() {
     return
   fi
   git -C "$repo_path" worktree remove --force "$wt" >/dev/null 2>&1 || rm -rf "$wt"
+  rm -rf "$wt_parent"
   git -C "$repo_path" worktree prune >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
