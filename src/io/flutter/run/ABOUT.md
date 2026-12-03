@@ -22,7 +22,7 @@ Configures, launches, and manages Flutter application execution processes (Run, 
 - [`LaunchState`](LaunchState.java), with nested `LaunchState.Runner` (base program runner), `LaunchState.CreateAppCallback` (creates the `FlutterApp` for a device) and `LaunchState.RunConfig`.
 - [`MainFile`](MainFile.java)
 - [`ObservatoryFile`](ObservatoryFile.java)
-- [`OpenDevToolsAction`](OpenDevToolsAction.java)
+- [`OpenDevToolsAction`](OpenDevToolsAction.java): opens DevTools in the browser. A click in an open project reports an action event with the single id `flutter.devtools.open` (`OpenDevToolsAction.ID`), through the fail-safe wrapper in [`analytics`](../analytics/ABOUT.md). The same id is used for both `plugin.xml` registrations and for the console toolbar instances, which aren't registered with the `ActionManager`; `place` says where it was clicked (for example the main menu, Find Action, or a console toolbar).
 - [`SdkAttachConfig`](SdkAttachConfig.java): extends `SdkRunConfig` for attach sessions.
 - [`SdkFields`](SdkFields.java)
 - [`SdkRunConfig`](SdkRunConfig.java), with nested `SdkRunConfig.RecursiveDeleter`.
@@ -33,7 +33,7 @@ Configures, launches, and manages Flutter application execution processes (Run, 
 
 ## Invariants
 - A LaunchState must have a selected FlutterDevice to launch an app. LaunchState does not start the process itself: it delegates to the `CreateAppCallback` supplied by `SdkRunConfig`/`SdkAttachConfig` (which calls `FlutterApp.start`), then builds the console and the run/debug content descriptor.
-- FlutterReloadManager reload-on-save only runs when `FlutterSettings.isReloadOnSave()` is on and the project has a Flutter module. On "save all" it silently skips the reload if *any* open, non-empty Dart editor in the project contains a `PsiErrorElement`. It also ignores files under the IDE config directory (scratch files) and files whose timestamp is older than 500ms. A final check of the saved file shows a "Reload not performed" notification on analysis errors.
+- FlutterReloadManager reload-on-save only runs when `FlutterSettings.isReloadOnSave()` is on and the project has a Flutter module. On "save all" it silently skips the reload if *any* open, non-empty Dart editor in the project contains a `PsiErrorElement`. It also ignores files under the IDE config directory (scratch files) and files whose timestamp is older than 500ms. A final check of the saved file shows a "Reload not performed" notification on analysis errors. Attempts that get past the "app started and not already reloading" guard report at most one `reload_on_save` analytics event each; see [analytics](../analytics/ABOUT.md).
 - FlutterDebugProcess acts as the Dart VM Service debugging process for both 'Run' and 'Debug' modes, as the debug connection is required to support Hot Reload.
 - SdkRunConfig entrypoints must reside within a valid Flutter pub root.
 - The Flutter SDK and Dart SDK must be correctly configured in the project to launch an app.
@@ -41,6 +41,6 @@ Configures, launches, and manages Flutter application execution processes (Run, 
 ## Side Effects
 - FlutterReloadManager listens for IDE save events, triggers document saves, and issues hot reload/restart commands to running instances.
 - SdkRunConfig recursively deletes build directory files matching `*.{fingerprint,dill}` via `RecursiveDeleter` prior to launch if launch parameters mismatch previous cached parameters, writing a last_build_run.json file to disk.
-- SdkRunConfig (`MECHANISM_FLUTTER_APP`) and SdkAttachConfig (`MECHANISM_FLUTTER_ATTACH`) record analytics for run or debug sessions.
+- SdkRunConfig (`MECHANISM_FLUTTER_APP`) and SdkAttachConfig (`MECHANISM_FLUTTER_ATTACH`) set a session analytics reporter on their `LaunchState` (`setSessionReporter`). `LaunchState.launch` and `AttachState.launch` run it once a device is selected and an app is created, so launches without a device and re-runs that become a hot restart aren't reported. See [`../analytics/ABOUT.md`](../analytics/ABOUT.md).
 - LaunchState saves all documents, sets up a console view and updates the execution environment.
 - LaunchState.launch calls `FlutterDevice.bringToFront()` on every launch. For iOS emulators only, it delegates to [`XcodeUtils.openSimulator`](../sdk/XcodeUtils.java) to bring the simulator to the foreground on macOS.

@@ -26,6 +26,9 @@ enforce standard modern Java/Kotlin coding conventions, but strictly police the 
     - Wrap data access in `ReadAction.run()` or `ReadAction.compute()`.
     - Wrap modifications in `WriteAction.run()`.
     - In `AnAction`, ensure `getActionUpdateThread()` is implemented explicitly.
+    - Not every action `ID` constant is a `plugin.xml` registration. Actions created at runtime (per-app `FlutterAppAction`
+      subclasses such as `ReloadFlutterApp`, and `OpenEmulatorAction`) use `ID` only as an analytics id or a
+      `ProjectActions` key. Only flag an `ID` change as a registration mismatch if the old id appears in `plugin.xml`.
 - **Performance:**
     - In loops over PSI elements or Virtual Files, always call `ProgressManager.checkCanceled()` to allow the IDE to cancel the operation if
       the user starts typing.
@@ -34,8 +37,8 @@ enforce standard modern Java/Kotlin coding conventions, but strictly police the 
       background processes that are created but not properly registered with a parent `Disposable` via `Disposer.register()`.
     - Flag the use of deprecated `ProjectComponent` or `ApplicationComponent`. Suggest using `services`, `listeners`, or `extension points`
       as recommended by the modern SDK.
-- **Supported Platform Versions:** The plugin supports IntelliJ Platform build 252 (2025.2) and newer (`sinceBuild` in
-  `gradle.properties`). Don't flag an API as unavailable on older IDEs unless it was introduced after build 252, and
+- **Supported Platform Versions:** The plugin supports IntelliJ Platform build 253 (2025.3) and newer (`sinceBuild` in
+  `gradle.properties`). Don't flag an API as unavailable on older IDEs unless it was introduced after build 253, and
   never suggest a `@Deprecated` API as a "more compatible" replacement.
 - **Backward Compatibility:** Avoid using `@ApiStatus.Internal` or `@ApiStatus.ScheduledForRemoval` APIs unless strictly necessary.
 - **Logging:**
@@ -90,5 +93,6 @@ enforce standard modern Java/Kotlin coding conventions, but strictly police the 
 - **Changelog Entries:** Enforce that there is a changelog entry for all user-facing changes. Entries must strictly match the existing grammatical style using descriptive, state-based phrases (typically starting with gerunds, nouns, or verbs like *Avoid* / *Support* / *Log* / *Prevent*) rather than starting with the imperative verb *Fix* or *Add*.
   - Each entry ends with this pull request's number, e.g. `(#9203)`. Flag an entry whose trailing reference is an issue number or issue link instead (often the issue named in the PR title), and suggest the PR number. Issue references are fine as extra context earlier in the entry, as long as the PR number comes last.
 - **Approved GitHub Actions:** Ensure any additions or changes to GitHub Action workflows (`.github/workflows/*.yml`) only use actions that are from a repository owned by the enterprise, created by GitHub, verified in the GitHub Marketplace, or match one of the patterns in the approved actions spreadsheet: [Approved GitHub Actions](https://docs.google.com/spreadsheets/d/1P7PQbm0AsR-DpgH_8-YqFThfcrc9EPVv6S3WCu50xl4/edit?gid=0#gid=0). Actions not meeting these criteria will cause the GitHub CI to fail.
+- **Unchecked URLs:** The link check (`tool/check_urls.dart`) only verifies URLs in the files in its `checkedPaths` list: `src/io/flutter/FlutterBundle.properties` (entries whose key ends in `url`), `CONTRIBUTING.md`, `README.md`, and `CODE_OF_CONDUCT.md`. If a PR adds or changes an `http(s)` URL that a user or contributor is meant to follow anywhere else, flag it as `[CONCERN]` and say that no check covers that link. This applies to other Markdown docs, `plugin.xml`, a bundle entry whose key doesn't end in `url`, and a Java or Kotlin string that the plugin shows or opens in a browser. Suggest moving the URL to a checked place (e.g. a `*.url` entry in `FlutterBundle.properties`), or adding the file to `checkedPaths` and to the `paths:` filter in `.github/workflows/check_urls.yaml`. Don't flag URLs in code comments, license headers, tests or test data, XML namespaces, `CHANGELOG.md`, links to GitHub issues or pull requests, or `localhost` and placeholder URLs.
 - **Portability:** Flag any references to local directories (e.g., `/Users/username/...`), hardcoded LDAP/usernames, or environment-specific paths that could make tools, scripts, or agent skills less portable.
 - **Agent Skills Documentation:** Enforce that any newly created or added agent skills (i.e., new `SKILL.md` files) are documented in the repository's `README.md`.
