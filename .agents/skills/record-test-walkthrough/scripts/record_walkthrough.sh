@@ -80,7 +80,12 @@ if [ -n "$TEST" ]; then
   CMD=(./gradlew --no-daemon "$TASK" --tests "$TEST")
   name="${TEST##*.}"
 elif [ "${#CMD[@]}" -gt 0 ]; then
-  name="$(basename "${CMD[0]}")"
+  # When wrapping `./gradlew ... --tests <fqcn> ...`, infer TEST so the default title and KDoc summary still work.
+  for ((i = 0; i + 1 < ${#CMD[@]}; i++)); do
+    if [ "${CMD[i]}" = "--tests" ]; then TEST="${CMD[i+1]}"; break; fi
+  done
+  name="${TEST:+${TEST##*.}}"
+  name="${name:-$(basename "${CMD[0]}")}"
 else
   echo "Nothing to record: pass --test <fqcn> or -- <command>." >&2
   usage

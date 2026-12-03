@@ -17,8 +17,10 @@ Run `./gradlew integration`. This directory is the `integration` source set in [
 All files are under `io/flutter/integrationTest/`:
 
 - [`Setup.kt`](io/flutter/integrationTest/Setup.kt): Configures the IDE Starter test context: paths, plugin installation, VM options, and OS-specific settings.
+- [`FlutterIdeUITest.kt`](io/flutter/integrationTest/FlutterIdeUITest.kt): Base class for every certified UI test (plugin-loaded gate, `step`/`assertOracle`/`probe`, `run-result.json`, `idea.log` gate, and leaked-process check).
 - [`ExistingProjectUITest.kt`](io/flutter/integrationTest/ExistingProjectUITest.kt): Base class for UI tests against IntelliJ IDEA 2026.2 opened on an existing Flutter project created with `flutter create`.
-- [`NewProjectUITest.kt`](io/flutter/integrationTest/NewProjectUITest.kt): UI test for the new Flutter project flow.
+- [`HarnessSelfCheckUITest.kt`](io/flutter/integrationTest/HarnessSelfCheckUITest.kt): Commented smoke test for quickstart step 0.
+- [`NewProjectUITest.kt`](io/flutter/integrationTest/NewProjectUITest.kt): Legacy UI test for the new Flutter project flow (predates `FlutterIdeUITest`).
 - [`DeepLinksToolWindowTest.kt`](io/flutter/integrationTest/DeepLinksToolWindowTest.kt): UI test for the Deep Links tool window.
 - [`vmService/VmServiceTest.kt`](io/flutter/integrationTest/vmService/VmServiceTest.kt): Launches a `flutter test` process and exchanges VM Service messages with it over WebSocket.
 - [`utils/NewProject.kt`](io/flutter/integrationTest/utils/NewProject.kt): Helpers for creating new projects in UI tests.
@@ -93,6 +95,10 @@ screenshot walkthrough (a single self-contained HTML page) to `~/walkthroughs/`:
 # Or record it without showing anything on screen
 .agents/skills/record-test-walkthrough/scripts/record_walkthrough.sh \
   --test io.flutter.integrationTest.<TestClass>
+
+# Pass extra Gradle flags (for example -Pide.version) after `--` instead of `--test` (do not combine both)
+.agents/skills/record-test-walkthrough/scripts/record_walkthrough.sh -- \
+  ./gradlew --no-daemon integration --tests io.flutter.integrationTest.<TestClass> -Pide.version=262.10968.63
 
 # Browse all recorded walkthroughs
 xdg-open ~/walkthroughs/index.html

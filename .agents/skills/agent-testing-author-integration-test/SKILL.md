@@ -42,11 +42,11 @@ The level comes from the spec's **Test level**; the base class comes from its
 | Level | Fixture says | Base class | File | Run with |
 |---|---|---|---|---|
 | `ui` | an existing project (`flutter create ...`, with or without an overlay) | `ExistingProjectUITest` | `testSrc/integration/io/flutter/integrationTest/<Name>UITest.kt` | `./gradlew integration --tests ...` |
-| `ui` | no project; the workflow creates one (New Project wizard) | `NewProjectUITest` base | same | same |
+| `ui` | no project; the workflow creates one (New Project wizard) | `FlutterIdeUITest` (start on the welcome screen with `NoProject` and delete the created project in `@AfterAll`; `NewProjectUITest` predates `FlutterIdeUITest` and is not a base class) | same | same |
 | `ui` | no project at all (welcome screen, Settings, plugin dialogs) | `FlutterIdeUITest` | same | same |
 | `platform` | a light or heavy fixture | `BasePlatformTestCase`, or a heavy fixture test when the spec needs a real module/SDK | `testSrc/unit/io/flutter/<area>/<Name>Test.java` or `.kt` | `./gradlew test --tests ...` |
 
-All three `ui` bases extend `FlutterIdeUITest`, which carries the checks every
+Both `ui` bases (`ExistingProjectUITest` and `FlutterIdeUITest`) carry the checks every
 UI test gets for free: plugin loaded, `idea.log` gate, process cleanup,
 `step`/`assertOracle`, `run-result.json`. Don't change the level. If the
 spec's level or fixture looks wrong, say so and stop.
@@ -165,9 +165,10 @@ saying what state it creates and which spec uses it.
   python3 .agents/skills/agent-testing-run-integration-test/scripts/lint_spec.py testSrc/integration/specs/<name>.md --test <path to test>
   ```
 
-- Compile: `./gradlew --offline compileIntegrationKotlin -q` (or `compileTestJava`
-  for `platform`). Don't run the test; that's the runner's job, and it needs to
-  run it red first.
+- Compile: `./gradlew --no-daemon --offline -Pkotlin.compiler.execution.strategy=in-process compileIntegrationKotlin -q`
+  (or `compileTestJava` for `platform`; Gradle needs `BypassSandbox: true` in an
+  agent sandbox because the wrapper locks under `~/.gradle/wrapper/dists/`).
+  Don't run the test; that's the runner's job, and it needs to run it red first.
 
 ### 7. Report
 

@@ -75,8 +75,9 @@ From the repository root:
 .agents/skills/record-test-walkthrough/scripts/record_walkthrough.sh --mode visible \
   --test io.flutter.integrationTest.NewProjectUITest
 
-# Any other command that opens UI on $DISPLAY
-.agents/skills/record-test-walkthrough/scripts/record_walkthrough.sh --title "My flow" -- ./gradlew --no-daemon integration --tests 'io.flutter.integrationTest.SomeTest'
+# Any other command that opens UI on $DISPLAY (do not combine --test with --;
+# if the command includes `--tests <fqcn>`, the title and KDoc summary are inferred from it)
+.agents/skills/record-test-walkthrough/scripts/record_walkthrough.sh -- ./gradlew --no-daemon integration --tests 'io.flutter.integrationTest.SomeTest' -Pide.version=262.10968.63
 ```
 
 | Option | Meaning |
@@ -300,10 +301,12 @@ Prefer checks on the IDE's real state over "something appeared on screen":
 
 ## Running from an agent
 
-The agent's command sandbox has no network, can't write outside the workspace (including `~/walkthroughs`), and can't
-write `.git`. So:
+The agent's command sandbox has no network, can't write outside the workspace (including `~/walkthroughs` and
+`~/.gradle`), and can't write `.git`. So:
 
-- **Compile in the sandbox** (fast check, no network, no Kotlin daemon):
+- **Fast compile check** (`BypassSandbox: true`, because the Gradle wrapper acquires a lock under
+  `~/.gradle/wrapper/dists/`, which is read-only in the sandbox; `--offline` and `in-process` still avoid network and a
+  Kotlin daemon):
 
   ```bash
   ./gradlew --no-daemon --offline -Pkotlin.compiler.execution.strategy=in-process compileIntegrationKotlin -q

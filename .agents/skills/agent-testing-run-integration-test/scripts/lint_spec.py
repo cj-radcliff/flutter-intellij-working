@@ -128,10 +128,15 @@ def findings_for_test(text: str, path: Path, spec_path: Path, level: str):
             out.append(f"{path}: no assertOracle(\"{part}\") block")
     if seen and seen != sorted(seen):
         out.append(f"{path}: assertOracle blocks out of order: {seen}")
-    trigger = re.search(r'step\(\s*"[^"]*\(trigger\)', text)
+    trigger = re.search(
+        r'step\(\s*"[^"]*"[^)\n]*\btrigger\s*=\s*true\b|step\(\s*"[^"]*\(trigger\)',
+        text,
+    )
+    if level == "ui" and trigger is None:
+        out.append(f"{path}: no trigger step found (mark the trigger step with trigger = true)")
     o1 = next((pos for c, pos in calls if c == "O1"), None)
     if trigger and o1 is not None and o1 > trigger.start():
-        out.append(f"{path}: assertOracle(\"O1\") must run before the (trigger) step")
+        out.append(f"{path}: assertOracle(\"O1\") must run before the trigger step")
 
     if level == "ui" and '@Tag("agent-generated")' not in text:
         out.append(f"{path}: ui test must carry @Tag(\"agent-generated\")")

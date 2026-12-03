@@ -116,9 +116,12 @@ For the suite-wide control, also run once with
 ### 3. Red run
 
 ```bash
-FLUTTER_SDK=... ./gradlew --no-daemon integration --tests <fqcn> \
+FLUTTER_SDK=... AGENT_TESTING_MODE=red ./gradlew --no-daemon integration --tests <fqcn> \
   -Pide.version=<pinned> -Pflutter.plugin.zip=<broken.zip>
 ```
+
+(`AGENT_TESTING_MODE=red` records `idea.log` errors and leaked processes instead
+of failing teardown on them, so the red run is judged on the oracle alone.)
 
 Then classify:
 
@@ -152,9 +155,14 @@ last green run; it costs no extra boot. On macOS and Windows the per-step
 screenshots the harness takes are the evidence instead:
 
 ```bash
-.agents/skills/record-test-walkthrough/scripts/record_walkthrough.sh --test <fqcn> -- \
+.agents/skills/record-test-walkthrough/scripts/record_walkthrough.sh \
+  --out <evidence-dir>/walkthrough -- \
   ./gradlew --no-daemon integration --tests <fqcn> -Pide.version=<pinned>
 ```
+
+(Do not pass `--test` together with `-- <command>`; `record_walkthrough.sh`
+rejects combining them and automatically reads `--tests <fqcn>` from the
+command for the walkthrough title and class-doc summary.)
 
 ### 5. Classify and repair
 
