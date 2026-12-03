@@ -2,6 +2,7 @@
 
 **Goal:** as a <kind of user>, I want <outcome>.
 **Source:** <issue URL | PR or branch | manual>
+**Evidence:** <path of the evidence directory; its `report.md` holds the Approvals table, see CHECKPOINTS.md>
 **Seam gate result:** <`ui` | `platform`>. <One sentence: why the level below
 can't prove this seam.> <Duplication check: "no existing spec shares this
 fixture and boot state" or "extends `<spec>.md`">

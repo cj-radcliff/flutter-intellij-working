@@ -74,6 +74,13 @@ Fail fast, before any 4-minute run, on:
 - A dirty `src/` or `resources/`: `git status --porcelain src resources` must
   be empty, except a component-naming commit the author reported.
 
+- **Missing approvals.** Open the evidence report named in the spec's
+  `Evidence:` line. `certify` needs CP1–CP4 rows whose hashes match the
+  current spec and test (`sha256sum`); `repro` needs CP1–CP3. A missing or
+  stale row means the checkpoint is redone with the person before any run:
+  show the card from [`CHECKPOINTS.md`](../../../testSrc/integration/specs/CHECKPOINTS.md), wait for `approve`. The CP3 row is also your red
+  strategy: build what it says, not what you would have chosen.
+
 Resolve `ide.version` to an exact build now and pass it to every run in this
 certification, so red and green use the same IDE.
 
@@ -145,6 +152,18 @@ the oracle, and a failure at `O1` means the spec's pre-state is wrong.
 For freeze specs, the harness samples thread dumps on timeout; valid red needs
 the named thread in the named frame in two dumps at least 5 s apart.
 
+### Checkpoint CP5: witness the broken build
+
+After the first **valid red** and before any green run, unless the person said
+`skip witness` at CP4: launch the broken build on their desktop with
+`tool/agent-testing/launch-ide.sh --label broken --ide-version <pinned>
+--plugin-zip <broken.zip> --project <fixture project> [...]` (it verifies the
+build from the IDE's own log before handing over), tell them the spec's Steps
+in user words and what the symptom should look like, and show the CP5 card
+from [`CHECKPOINTS.md`](../../../testSrc/integration/specs/CHECKPOINTS.md). Wait. `approve: I saw it` → CP5 row. `change: that's a different
+symptom` → that is a finding about the red build or the spec: stop and report;
+don't continue to green.
+
 ### 4. Green runs
 
 Same command, without the broken zip, `N_green` times. All must pass with
@@ -186,6 +205,14 @@ runs are `N = 1`. What a repair may touch: locators, waits (condition-based
 only), setup steps, overlay files, the harness. What it may not touch: the
 spec, any predicate inside an `assertOracle` block, the `idea.log` allowlist.
 
+**Checkpoint CP6.** A repair to a locator or a wait is mechanical: do it and
+list it at CP8. Anything else (a changed step, a changed fixture or overlay, a
+new way of driving the UI, a harness change) stops for the CP6 card from
+[`CHECKPOINTS.md`](../../../testSrc/integration/specs/CHECKPOINTS.md): before and after, why, and which run showed the problem. Wait for
+`approve`, record the row, and note that CP4's hash is now stale: re-present
+the CP4 mapping for the changed part when you ask for CP6 (one card, not
+two).
+
 **Any edit to the test or overlay changes the bundle hash and invalidates the
 red run.** After a repair, go back to step 3. If the repaired test passes on
 the broken build, stop: the repair weakened the test, even if you don't see
@@ -213,12 +240,21 @@ to try harder.** When the test runs cleanly on the broken build and passes:
    `testSrc/integration/specs/REVISIT-9013-freeze-test.md` on
    `agent-testing/REVISIT-9013-freeze-test`.
 
+### Checkpoint CP7: witness the fixed build
+
+After green ×`N_green`, unless `skip witness`: same as CP5 with the real plugin
+(`--label fixed --plugin-zip build/distributions/Flutter.zip`). The person
+does the steps and should see the spec's Expected outcome. Disagreement
+between what they see and what the test reported is a **finding**: record it
+in the report and `FINDINGS.md`, and do not proceed to CP8 until it is
+understood.
+
 ### 6. Evidence report
 
 Write to the directory the user names (default `~/agent-testing-evidence/<test>-<timestamp>/`), outside the repo:
 
 ```
-report.md            summary table (below) + what was repaired and why
+report.md            Approvals table (CP1..CP8, created at CP1 by the to-spec skill) + summary table (below) + what was repaired and why
 spec.md              copy of the spec
 bundle.sha256
 broken-build.diff    the revert, merge-base range, or fault patch
@@ -243,8 +279,19 @@ Summary table in `report.md`:
 | Plugin-off control | failed as expected / not run |
 | Build identity | `pluginVersion` + `pluginZipSha256` from red and green `run-result.json` |
 | Witness | builds the user ran by hand, what they saw, agrees with red/green? / not run |
-| Verdict | **certified** / unvalidated-repro / flaky / product finding / blocked |
+| Verdict | **certified** (only with a CP8 row) / unvalidated-repro / flaky / product finding / blocked / parked |
 | Suggested commit message | |
+
+### Checkpoint CP8: certification sign-off
+
+Show the report's summary table, the full Approvals table, and the findings
+list (the CP8 card in [`CHECKPOINTS.md`](../../../testSrc/integration/specs/CHECKPOINTS.md)). The person checks that the red tripped the
+oracle part CP3 named, that the plugin versions prove which build ran, that
+repairs were mechanical or approved at CP6, that `git status src resources` is
+clean, and that findings are recorded. Wait. On `approve: certified`, append
+the CP8 row with their name, set the catalog row to
+`certified <date> by <name> (report: <path>)`, and report. On `stop`, the
+status stays `authored` and the report says why.
 
 Report to the user with the verdict and the path, and list every finding
 that is not a defect of the test under certification (new `FINDINGS.md`
@@ -310,3 +357,6 @@ open; two IDEs on one system dir corrupt both. Every one of these makes
 - Never leave a worktree, a broken zip in the working tree, or a change in
   `src/` or `resources/` behind. The last thing you do is check `git status`.
 - Never push, open PRs, or comment on issues.
+- Never mark a spec `certified` without the person's CP8 approval, and never
+  run green with a stale CP4. A question or a `change:` is not an approval;
+  silence is not an approval.

@@ -59,6 +59,9 @@ process launch, or anything that needs a running `flutter`.
 Group Goals that share a fixture into one spec with several Tasks; a change
 that adds three settings to one page is one spec, not three.
 
+**Checkpoint CP1** at the end of the gate, per Goal: the gate card plus the
+hunk classification table. Wait for `approve` before step 4. See [`CHECKPOINTS.md`](../../../testSrc/integration/specs/CHECKPOINTS.md).
+
 ### 4. Decide the red-build strategy
 
 This is the step that's specific to changes, and it goes in the spec's
@@ -75,11 +78,15 @@ Say which oracle part the red run should trip. If the honest answer is O2
 only ("the new method wasn't called"), the oracle is too thin: add what the
 user would notice to O3 and O4.
 
-### 5. Save and report
+### 5. Save, then Checkpoints CP2 and CP3
 
-As in `agent-testing-workflow-to-spec` step 6. **Source** is the branch or PR. Report to the
-user: each Goal, its class, seam, level, and red-build strategy, and any
-hunk you classified as *Refactor* or *Internal*, so they can disagree.
+As in `agent-testing-workflow-to-spec` step 6. **Source** is the branch or PR. CP1 (after
+step 3's gate, one card per Goal) also lists every hunk you classified as
+*Refactor* or *Internal*, so the person can disagree with a classification
+before you write anything. The CP3 card is step 4's decision: `merge-base`
+versus hollow seam versus fault, the oracle part it should trip, and the
+caveat for `merge-base` (what the test does if the old code still produces the
+outcome another way). See [`CHECKPOINTS.md`](../../../testSrc/integration/specs/CHECKPOINTS.md).
 
 ## Hard rules
 
@@ -90,3 +97,4 @@ hunk you classified as *Refactor* or *Internal*, so they can disagree.
   interaction column. Those go in Drives, if anywhere.
 - Never propose `merge-base` as the red build for new behavior.
 - Don't push, open PRs, or comment on the PR under review.
+- Never proceed past CP1, CP2, or CP3 without an explicit `approve`.

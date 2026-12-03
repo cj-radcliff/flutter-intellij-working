@@ -338,6 +338,32 @@ the user with the evidence.
 - Every session ends with a report covering the spec, test, fixture, evidence,
   and suggested commit message, plus any changes that need close review.
 
+### 5.10 Human checkpoints
+
+The agent does the work; a person decides whether it is the right work. The
+process stops at eight points and waits for an explicit `approve`:
+
+| CP | Before | The person sees | Decides |
+|---|---|---|---|
+| 1 Seam gate | the spec is written | Goal, seam, level, verdict | is that the right code and the cheapest level |
+| 2 Spec review | authoring | the spec, assumptions, disclosure | do the steps and the four-part oracle describe the workflow |
+| 3 Red-build strategy | the first red | how "broken" is made, what should trip, what would hide the fault | would a human seeing that build see the bug |
+| 4 Test review | any certification run | spec ↔ code mapping, every shortcut justified | does the code mean the spec |
+| 5 Witness broken | green runs | the broken build on their desktop | is that the reported bug |
+| 6 Repair approval | continuing after a non-mechanical repair | before/after | is it still the spec's test |
+| 7 Witness fixed | sign-off | the real build on their desktop | does it match the expected outcome |
+| 8 Sign-off | `certified` | summary table, approvals, findings | certify, with their name |
+
+Three rules make this hold: a question or a `change:` is not an approval and
+re-presents the card; every approval is recorded, with the version approved,
+in a single *Approvals* table at the top of the evidence report (created at
+CP1), so a reviewer checks one table to know whether the process was followed;
+and `certified` is a status only a person can grant (CP8). Locator and wait
+repairs are mechanical and don't stop; anything that changes a step, a fixture,
+or the harness does (CP6). CP5 and CP7 are the witness runs of §5.7, now
+default rather than optional. The checklist for the person is
+`testSrc/integration/specs/CHECKPOINTS.md`.
+
 ## 6. Rollout and Metrics
 
 | Phase | Scope | Exit criteria |

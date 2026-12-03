@@ -170,12 +170,30 @@ saying what state it creates and which spec uses it.
   agent sandbox because the wrapper locks under `~/.gradle/wrapper/dists/`).
   Don't run the test; that's the runner's job, and it needs to run it red first.
 
-### 7. Report
+### 7. Checkpoint CP4: test review, then report
 
-List: the test file, the overlay (if any), any `src/` naming commit, any
-probe run and what it found, and every spec predicate with the `assertOracle`
-block it landed in. If anything in the spec couldn't be implemented as
-written, say what and why, and stop there.
+Before any certification run, show the person the **CP4 card** from
+[`CHECKPOINTS.md`](../../../testSrc/integration/specs/CHECKPOINTS.md): a two-column mapping, spec on the left and code on the right:
+
+- each Steps row ↔ its `step("...")` block (same wording; the trigger marked);
+- each oracle part ↔ its `assertOracle("On", ...)` block, with the predicate
+  in one line;
+- every Drives shortcut, with one sentence on why it is equivalent to the
+  user's action for this spec;
+- the Fixture as implemented (base class, overlay, pinned IDE, env);
+- anything you could not map, and anything the test does that the spec
+  doesn't say.
+
+Then wait. Answer questions ("show me `openProjectFromWelcomeScreen`") and
+re-show; `change:` → edit, re-lint, recompile, re-show. On `approve`, append
+the CP4 row to the evidence report **with the test file's content hash**; a
+later edit to the test (including a repair during certification) makes the
+row stale, and the runner must get CP4 again before green runs count. The
+person may also say `skip witness` here, which the runner records.
+
+Report: the test file, the overlay (if any), any `src/` naming commit, any
+probe run and what it found, and the CP4 row. If anything in the spec couldn't
+be implemented as written, say what and why, and stop there.
 
 ## Hard rules
 
@@ -187,3 +205,5 @@ written, say what and why, and stop there.
   try/catch that swallows an assertion.
 - Never run the test to green before the runner has run it red.
 - Don't push, open PRs, or comment on issues.
+- Never hand a test to the runner without an approved CP4 row in the
+  evidence report. A question or a `change:` is not an approval.

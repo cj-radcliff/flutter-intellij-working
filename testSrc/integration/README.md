@@ -202,10 +202,18 @@ Give the agent one of these, and point it at the skills:
 | A spec | *author the test for `specs/<name>.md`* | `agent-testing-author-integration-test` | a test class, one `assertOracle` block per oracle part |
 | A test | *certify `<TestClass>`* | `agent-testing-run-integration-test` | red → green ×3, `run-result.json`s, an evidence report |
 
+**The agent stops and waits for you eight times**: after the seam gate (CP1), with the spec (CP2) and the red-build
+strategy (CP3), with the test before any run (CP4), to show you the broken build on your desktop (CP5), on any
+non-mechanical repair (CP6), to show you the fixed build (CP7), and for sign-off (CP8). At each one it shows a short
+card and waits for `approve`, `change: <what>`, or `stop`; you can ask questions first, and asking never advances it.
+What to look for at each checkpoint is in [`specs/CHECKPOINTS.md`](specs/CHECKPOINTS.md). Every approval is recorded
+in one place, the Approvals table of the evidence report, and a spec is only `certified` after your CP8.
+
 Things the agent will do that are by design, not bugs: refuse workflows with no plugin code on the path (the
 "seam gate"); refuse to weaken an oracle to get a green; stop and ask you before touching the `idea.log` allowlist;
 park a test after three `mutant-survived` results instead of trying harder. Expect a certification to take 20–30
-minutes of IDE time when nothing needs repair.
+minutes of IDE time when nothing needs repair, plus your time at the checkpoints (a few minutes each; CP5 and CP7 are
+the two where you drive the IDE yourself).
 
 Where things are: catalog of Goals and their status in [`specs/README.md`](specs/README.md); things learned the hard
 way in [`specs/FINDINGS.md`](specs/FINDINGS.md); the design in

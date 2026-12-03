@@ -73,6 +73,11 @@ Same four checks as `agent-testing-workflow-to-spec` step 2, with these addition
   section is mandatory: the oracle must name the blocked thread and frame, not
   just "it took too long".
 
+**Checkpoint CP1** comes at the end of the gate, as in
+`agent-testing-workflow-to-spec` step 2: show the gate card (with the bug's
+reported environment on it: IDE product and build, Dart plugin, OS), create
+the evidence report, wait for `approve`. See [`CHECKPOINTS.md`](../../../testSrc/integration/specs/CHECKPOINTS.md).
+
 ### 4. Write the oracle for the correct behavior
 
 The oracle says what a working plugin does, in the four parts:
@@ -123,10 +128,16 @@ Write what red and green mean for this bug:
 - Name the oracle part the red run should trip (usually O3 or O4). If the red
   run trips O1 or O2 instead, the spec has the pre-state wrong.
 
-### 7. Save and report
+### 7. Save, then Checkpoints CP2 and CP3
 
-As in `agent-testing-workflow-to-spec` step 6, plus: the **Source** line is the issue URL,
-and the report to the user lists every assumption you made.
+As in `agent-testing-workflow-to-spec` step 6 (CP1 was after the gate in step 3), plus:
+the **Source** line is the issue URL; the CP2 card lists every assumption you
+made and states what you read (the issue as filed; nothing after the fix); the
+CP3 card names the red build as "fix reverted by the runner" (closed issue) or
+`HEAD` (open issue), the oracle part it should trip, and, mandatory for this
+path, the **"would hide it"** line: what about the fixture could keep the bug
+from appearing (a warm SDK, a project that already has `.idea/`, the wrong IDE
+line) and how the Fixture rules it out. See [`CHECKPOINTS.md`](../../../testSrc/integration/specs/CHECKPOINTS.md).
 
 ## Hard rules
 
@@ -134,3 +145,4 @@ and the report to the user lists every assumption you made.
 - Never comment on the issue yourself; draft the comment for the user if asked.
 - Never write the oracle as "the bug doesn't happen". Write the correct
   behavior, with the symptom in O4.
+- Never proceed past CP1, CP2, or CP3 without an explicit `approve`.
