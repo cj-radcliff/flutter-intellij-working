@@ -11,6 +11,20 @@ Format: **title** · date · where it bit · what it is · what we did · status
 
 ---
 
+## #9013 (SDK-path freeze) resists deterministic reproduction; parked
+
+- **Date:** 2026-12-02 · **Where:** MVP T2 certification, nine broken-build runs on IU 262 and 261.
+- **What:** the pre-fix code (`c6607333^`) blocks the EDT in `FlutterSettingsConfigurable.reset()` on a fair `Semaphore` only when, at that instant, a pooled thread holds or is queued on the lock for a long operation (`flutter --version` for the new SDK, or `flutter channel` when git can't answer), and `previousSdkVersion` differs from the new SDK's. With a warm SDK the tool answers in a second; with a slow tool (wrapper, 40 s) the plugin still answered the channel query through git; with git removed, `git rev-parse` walked up into this repository; with the SDK outside any git tree, *Apply* still completed in 2–3 s on both IDE lines. Whether the EDT ever reaches `lock.acquire()` in our fixture (`previousSdkVersion` may be null because the pre-fix `FlutterInitializer` fails to instantiate on 26x) is the open question.
+- **What we did:** parked. Spec, test, slow-SDK fixture, and a full attempt log are on `agent-testing/REVISIT-9013-freeze-test` (`testSrc/integration/specs/REVISIT-9013-freeze-test.md`). Generic fixes it produced stayed on `main` (dialogs raised above frames; jar found by content; SDK fixtures outside the git tree).
+- **Status:** parked; T2 replaced by #9106 in the MVP. Lesson for specs: the fixture must *create* the trigger, and race-dependent freezes should be flagged as expensive before certification starts.
+
+## The fix for #9013 can't be reverted on HEAD
+
+- **Date:** 2026-12-02 · **Where:** building the red for T2.
+- **What:** `c6607333` (#9058) conflicts with three later commits in `FlutterSettingsConfigurable` (SDK cache #9074, no channel query on apply #9097, dead-code cleanup #9113). `build-broken-plugin.sh --revert` stops on a code conflict by design.
+- **What we did:** used the commit before the fix (`--rev c6607333^`, 2026-07-28, `untilBuild=262.*`) as the red build, which the spec's certification plan now names. Note the pre-fix plugin logs a startup SEVERE on 26x (`FlutterInitializer` constructor), which is itself a reason its behaviour may differ from the reporter's AS 2026.1.
+- **Status:** documented; the `--rev` strategy is the fallback when a revert conflicts in code.
+
 ## On Windows the IDE under test opens behind the active window, and every click misses
 
 - **Date:** 2026-11-27 · **Where:** T4 (`OpenProjectWithoutIdeaDirUITest`) on Windows 11, IU 262.10968.63, display at 250% scaling; every T4 run on this machine since 2026-11-23.

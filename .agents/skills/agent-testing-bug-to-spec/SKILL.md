@@ -96,6 +96,21 @@ and goes back to the user as *intermittent*, not as a flake.
   `.idea/`), name the overlay. Create a new overlay only if none fits; say so.
 - If the report names a platform (Windows for #9093), note it. Linux is the
   reference; a bug that only reproduces elsewhere is reported, not failed.
+- **The fixture must produce the trigger, not just the setting.** Ask what on
+  the reporter's machine made the bug fire, and build that in. #9013 froze
+  because the new SDK's `flutter` tool took over a minute to answer; a warm,
+  instant SDK satisfies "two SDKs" and hides the bug completely. Write one
+  sentence in **Fixture**: "what would make this bug *not* appear with this
+  fixture", and make sure the fixture doesn't do that. If the trigger is timing
+  (a race, a slow external tool), make it deterministic in the fixture (a
+  wrapper that delays the tool) rather than hoping the machine is slow.
+- **Freeze and race bugs are the expensive class.** If the report's mechanism
+  is "the EDT waits for a background thread", expect the red to depend on
+  interleavings you don't control. Say so in **Requirements**, set `N_red = 3`,
+  and tell the person running you up front that an easier bug may be the
+  better use of a certification slot (the MVP parked #9013 after nine runs;
+  see `testSrc/integration/specs/REVISIT-9013-freeze-test.md` on branch
+  `agent-testing/REVISIT-9013-freeze-test`).
 
 ### 6. Certification plan
 

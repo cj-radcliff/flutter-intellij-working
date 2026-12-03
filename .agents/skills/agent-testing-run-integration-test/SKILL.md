@@ -185,6 +185,26 @@ how, and the user decides what happens next.
 
 When the budget runs out, stop and report with the evidence so far.
 
+**`mutant-survived` is a finding about the fixture or the seam, not a prompt
+to try harder.** When the test runs cleanly on the broken build and passes:
+
+1. Say in one sentence *why the fault can't reach the oracle under this
+   fixture* before changing anything, from the trace (`idea.log` timings,
+   thread dumps, what the plugin actually ran). If you can't say it, you are
+   guessing; stop and ask.
+2. A fixture change that makes the trigger real (slow tool, missing `.git`,
+   the reported IDE line) is a **spec change**: the user approves it, the
+   spec's Fixture records the attempt that failed without it, and the red
+   count restarts.
+3. **Three `mutant-survived` results on the same spec, or a mechanism that
+   depends on a race you can't make deterministic, means park it**: move the
+   spec, test and notes to a `REVISIT-<issue>` branch with a log of every run
+   and what each taught, record the Goal in the catalog as `parked: <reason>`,
+   and go to the next test. The #9013 attempt (nine runs, five distinct
+   confounders, no reproduction) is the model for the notes:
+   `testSrc/integration/specs/REVISIT-9013-freeze-test.md` on
+   `agent-testing/REVISIT-9013-freeze-test`.
+
 ### 6. Evidence report
 
 Write to the directory the user names (default `~/agent-testing-evidence/<test>-<timestamp>/`), outside the repo:

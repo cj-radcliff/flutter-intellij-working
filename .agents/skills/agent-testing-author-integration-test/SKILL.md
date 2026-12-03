@@ -115,6 +115,34 @@ helper does both, on every platform). Run it **once**, with every unknown in the
 write the locators and delete the probe. A second probe needs a reason in your
 report. Read `plugin.xml` and `src/` first; the name you need is often there.
 
+Probe **before** writing locators for any UI you haven't driven before (a
+settings page, a wizard, a tool window), not after the first failure: the
+#9013 attempt spent two IDE boots on guessed locators the probe would have
+answered in one. Things the probe shows that you cannot know from source:
+the dialog's real title (on 2026.2 Settings is `Settings – <project>`, a
+non-modal `FloatDialog`; on 2026.1 a modal `MyDialog` titled `Settings`), the
+component class of a text field inside a combo box (`ExtendableTextField`, so
+match on `classhierarchy`, not `@class='JBTextField'`), and which buttons are
+enabled.
+
+Three rules for driving dialogs that the probe won't tell you:
+
+- **Never open a modal dialog with a synchronous Driver call.** A remote call
+  that returns only when the dialog closes (`ShowSettingsUtil.showSettingsDialog`
+  on 2026.1) blocks every later Driver call for the rest of the test. Invoke
+  the action without waiting (`driver.invokeAction(id, now = false)`) and then
+  find the dialog.
+- **Type, don't set.** The Settings dialog re-checks a page's "modified" state
+  on input events inside the dialog; a programmatic `setText` leaves *Apply*
+  disabled. Click the field and `keyboard { typeText(...) }`, then wait for the
+  button you are about to click to be enabled: that is what the user does, and
+  a disabled button clicked by Robot "succeeds" silently.
+- **Keep the dialog on top.** Under Xvfb there is no window manager; whatever
+  window was raised last gets the keyboard. The harness raises owned windows
+  after their owners for this reason; don't call `bringIdeToFront(force = true)`
+  from inside a dialog flow unless you have checked where the keystrokes land
+  (`idea.log` logs `SmoothRobot - KEY_PRESSED: … on <component>`).
+
 ### 5. Overlay, if the spec names one
 
 If the overlay exists under `testData/integration/overlays/<name>/`, apply it
