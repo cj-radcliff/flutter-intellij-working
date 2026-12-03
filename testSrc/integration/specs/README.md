@@ -17,11 +17,15 @@ The spec format is [`TEMPLATE.md`](TEMPLATE.md); the design is
 | Extract a Flutter widget with the Dart plugin's LSP code actions enabled ([#9202](https://github.com/flutter/flutter-intellij/pull/9202)) | Prepare, Select, Extract, Confirm | `extract-widget-via-lsp.md` | `ui` | authored-spec 2026-11-23 (MVP M2, `change-to-spec` path; test not written) | P2 | plugin team |
 | Find text in the project with *Find in Files* (for example `MaterialApp` in `lib/main.dart`) | Open project, Find in Files, Read results | *rejected: ownership* (platform text search; no `io.flutter` or Dart-plugin code on the path. Nearest qualifying workflow: *Find Usages* of a Dart symbol, which goes through the Dart plugin's `DartServerFindUsagesHandlerFactory`) | — | rejected 2026-11-23 (MVP M1, gate check 2b) | — | — |
 
-**Status values:** `planned` (spec being written), `authored` (test exists,
-not certified), `certified` (red and green proven; see the evidence report),
+**Status values:** `planned` (spec being written), `awaiting-review` (spec
+written, CP2/CP3 pending), `specced` (CP1–CP3 approved), `authored` (test
+exists; CP4 approved), `certified <date> by <name> (report: <path>)` (red and
+green proven **and** CP8 signed off; the report's Approvals table is the
+record of every checkpoint),
 `unvalidated-repro` (red proven on an open bug, no fix yet), `gap` (no spec),
 `rejected: <reason>` (the seam gate said no; keep the row so the decision is
 recorded), `parked: <reason>` (spec and test exist on a `REVISIT-*` branch;
 certification stopped after repeated `mutant-survived`).
 
 Findings from certification runs that are not test defects (platform behaviour, third-party bugs, environment traps): [`FINDINGS.md`](FINDINGS.md).
+The eight points where a person reviews and approves the agent's work, and what to do at each: [`CHECKPOINTS.md`](CHECKPOINTS.md).

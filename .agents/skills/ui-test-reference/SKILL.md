@@ -76,8 +76,10 @@ The SDK ships ready-made ones: `driver.isPluginLoaded(id)`, `driver.getPlugin(id
 `driver.takeScreenshot(name)`.
 
 Wrap UI work in `driver.withContext { ideFrame { ... } }` (the harness's
-`inFrame { }`); that is what makes `x()` searches run against the IDE's
-component tree.
+`inFrame { }`), or `driver.withContext { ... }` for welcome-screen and dialog
+flows; that is what makes `x()` searches run against the IDE's component tree
+and keeps remote component fixtures (such as `JListUiComponent` and
+`JComboBoxUiComponent`) hard-referenced instead of expiring between calls.
 
 **Finding UI.** Components are addressed with an XPath-like query over the
 Swing tree, where every component is a `div`:
@@ -119,7 +121,7 @@ Pick the base from the spec's **Fixture**:
 | Fixture | Base | Boots to |
 |---|---|---|
 | an existing project | `ExistingProjectUITest("package_name")` | a `flutter create` project, open and indexed |
-| no project; the workflow creates one | the New Project base (extracted from `NewProjectUITest` when T2 is authored) | the welcome screen, then the wizard |
+| no project; the workflow creates one | `FlutterIdeUITest` directly (clean up the created project in `@AfterAll`; `NewProjectUITest` predates `FlutterIdeUITest` and is not a base class) | the welcome screen, then the wizard |
 | no project at all | `FlutterIdeUITest` directly | the welcome screen |
 
 All of them extend `FlutterIdeUITest`, which gives every test:

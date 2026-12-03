@@ -97,6 +97,21 @@ spec shares the fixture and boot state (same project, same device, same open
 file), add a Task to that spec instead of creating a new one; a UI boot costs
 minutes. Check `testSrc/integration` too, for tests that predate the catalog.
 
+### Checkpoint CP1: seam gate
+
+Stop here and show the person running you the **CP1 card** from
+[`CHECKPOINTS.md`](../../../testSrc/integration/specs/CHECKPOINTS.md): Goal, seam, level with its one-sentence reason, catalog result,
+verdict, and the evidence directory you will create
+(`~/agent-testing-evidence/<spec-name>/` unless they name one). Create that
+directory and its `report.md` with an empty *Approvals* table now; this
+report is the single record of the whole process from here to certification.
+
+Then **wait**. Answer questions and show the card again; `change:` means fix
+and re-show; `stop` means write the rejection or the card to the report and
+end. Only `approve` lets you continue. Record the approval (who, date) as the
+CP1 row. A rejection also goes through CP1: the person may disagree with the
+gate.
+
 ### 3. Write the Steps table
 
 One row per interaction, in order, grouped by Task:
@@ -159,13 +174,34 @@ lint before you finish:
 python3 .agents/skills/agent-testing-run-integration-test/scripts/lint_spec.py testSrc/integration/specs/<name>.md
 ```
 
-### 6. Save and report
+### 6. Save, then Checkpoints CP2 and CP3
 
-- Save as `testSrc/integration/specs/<goal-in-kebab-case>.md`.
+- Save as `testSrc/integration/specs/<goal-in-kebab-case>.md`, with an
+  `**Evidence:**` line in its header pointing at the evidence directory.
+- Run the lint: `python3 .agents/skills/agent-testing-run-integration-test/scripts/lint_spec.py <spec>`.
 - Add or update the Goal's row in `specs/README.md` (Goal, Tasks, Spec,
-  Priority, Owner).
-- Report to the user: the Goal, the seam, the level with its one-sentence
-  reason, and anything you had to assume.
+  Priority, Owner, Status `awaiting-review`, and the report path).
+
+**CP2 (spec review).** Show the spec, your list of assumptions, and, for the
+bug path, the disclosure of what you read. Present the CP2 card from
+[`CHECKPOINTS.md`](../../../testSrc/integration/specs/CHECKPOINTS.md) and wait. The person checks the Steps against what a user does,
+every Drives shortcut for equivalence, the four oracle parts, and the Fixture
+(including the "what would make this bug not appear" sentence). `change:` →
+edit, re-lint, re-show. On `approve`, record the CP2 row **with the spec's
+content hash** (`sha256sum <spec>`); if the spec changes after that, the row
+is stale and CP2 is redone.
+
+**CP3 (red-build strategy).** With CP2 or right after it, show the CP3 card:
+how the broken build will be made, which oracle part it should trip and why,
+what would hide the fault and how the fixture rules that out, `N_red`, the
+IDE build for the red. For a prose workflow this is the fault patch you'd
+write (name the seam line and the wrong outcome; don't write the patch).
+Wait; record the CP3 row on `approve`. The runner reads this row before
+building anything.
+
+- Then report: the Goal, the seam, the level with its reason, the
+  assumptions, and the evidence directory. Status in the catalog moves to
+  `specced` once CP2 and CP3 are approved.
 
 ## Rejection report
 
@@ -190,3 +226,6 @@ plugin seam, so the request isn't lost>
   different observation.
 - Never write test code or locators beyond the Drives column.
 - Don't open issues, comment on issues, or push. The spec is a local file.
+- Never proceed past a checkpoint without an explicit `approve`. Silence,
+  a question, or a `change:` are not approvals. Answer questions fully, then
+  show the card again.

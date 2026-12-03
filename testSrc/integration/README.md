@@ -17,8 +17,10 @@ Run `./gradlew integration`. This directory is the `integration` source set in [
 All files are under `io/flutter/integrationTest/`:
 
 - [`Setup.kt`](io/flutter/integrationTest/Setup.kt): Configures the IDE Starter test context: paths, plugin installation, VM options, and OS-specific settings.
+- [`FlutterIdeUITest.kt`](io/flutter/integrationTest/FlutterIdeUITest.kt): Base class for every certified UI test (plugin-loaded gate, `step`/`assertOracle`/`probe`, `run-result.json`, `idea.log` gate, and leaked-process check).
 - [`ExistingProjectUITest.kt`](io/flutter/integrationTest/ExistingProjectUITest.kt): Base class for UI tests against IntelliJ IDEA 2026.2 opened on an existing Flutter project created with `flutter create`.
-- [`NewProjectUITest.kt`](io/flutter/integrationTest/NewProjectUITest.kt): UI test for the new Flutter project flow.
+- [`HarnessSelfCheckUITest.kt`](io/flutter/integrationTest/HarnessSelfCheckUITest.kt): Commented smoke test for quickstart step 0.
+- [`NewProjectUITest.kt`](io/flutter/integrationTest/NewProjectUITest.kt): Legacy UI test for the new Flutter project flow (predates `FlutterIdeUITest`).
 - [`DeepLinksToolWindowTest.kt`](io/flutter/integrationTest/DeepLinksToolWindowTest.kt): UI test for the Deep Links tool window.
 - [`vmService/VmServiceTest.kt`](io/flutter/integrationTest/vmService/VmServiceTest.kt): Launches a `flutter test` process and exchanges VM Service messages with it over WebSocket.
 - [`utils/NewProject.kt`](io/flutter/integrationTest/utils/NewProject.kt): Helpers for creating new projects in UI tests.
@@ -93,6 +95,10 @@ screenshot walkthrough (a single self-contained HTML page) to `~/walkthroughs/`:
 # Or record it without showing anything on screen
 .agents/skills/record-test-walkthrough/scripts/record_walkthrough.sh \
   --test io.flutter.integrationTest.<TestClass>
+
+# Pass extra Gradle flags (for example -Pide.version) after `--` instead of `--test` (do not combine both)
+.agents/skills/record-test-walkthrough/scripts/record_walkthrough.sh -- \
+  ./gradlew --no-daemon integration --tests io.flutter.integrationTest.<TestClass> -Pide.version=262.10968.63
 
 # Browse all recorded walkthroughs
 xdg-open ~/walkthroughs/index.html
@@ -175,7 +181,9 @@ why the spec pins it. `DART_PLUGIN_VERSION=506.1.0` is the last Dart plugin that
 person reading logs, decides what counts as red: the plugin must be the broken one, every step before the trigger
 must have passed, and the failure must be an assertion in the oracle part the spec names.
 
-To watch the same two builds yourself instead of trusting the script, use **witness mode**:
+To watch the two runs yourself instead of trusting the script, add `--mode visible` to the walkthrough recorder
+(see "Watch a test, or record it as a walkthrough" above) around either command; a window opens on your desktop with the IDE inside
+while the test drives it. To drive the same builds **by hand**, use the launcher:
 
 ```bash
 tool/agent-testing/launch-ide.sh --label broken --ide-version 252.28238.7 --dart-version 506.1.0 \
@@ -196,10 +204,18 @@ Give the agent one of these, and point it at the skills:
 | A spec | *author the test for `specs/<name>.md`* | `agent-testing-author-integration-test` | a test class, one `assertOracle` block per oracle part |
 | A test | *certify `<TestClass>`* | `agent-testing-run-integration-test` | red → green ×3, `run-result.json`s, an evidence report |
 
+**The agent stops and waits for you eight times**: after the seam gate (CP1), with the spec (CP2) and the red-build
+strategy (CP3), with the test before any run (CP4), to let you watch the test run and fail on the broken build (CP5), on any
+non-mechanical repair (CP6), to let you watch it run and pass on the fixed build (CP7), and for sign-off (CP8). At each one it shows a short
+card and waits for `approve`, `change: <what>`, or `stop`; you can ask questions first, and asking never advances it.
+What to look for at each checkpoint is in [`specs/CHECKPOINTS.md`](specs/CHECKPOINTS.md). Every approval is recorded
+in one place, the Approvals table of the evidence report, and a spec is only `certified` after your CP8.
+
 Things the agent will do that are by design, not bugs: refuse workflows with no plugin code on the path (the
 "seam gate"); refuse to weaken an oracle to get a green; stop and ask you before touching the `idea.log` allowlist;
 park a test after three `mutant-survived` results instead of trying harder. Expect a certification to take 20–30
-minutes of IDE time when nothing needs repair.
+minutes of IDE time when nothing needs repair, plus your time at the checkpoints (a few minutes each; CP5 and CP7 are
+the two where you drive the IDE yourself).
 
 Where things are: catalog of Goals and their status in [`specs/README.md`](specs/README.md); things learned the hard
 way in [`specs/FINDINGS.md`](specs/FINDINGS.md); the design in

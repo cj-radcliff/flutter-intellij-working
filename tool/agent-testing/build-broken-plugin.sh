@@ -101,10 +101,10 @@ for sha in "${reverts[@]:-}"; do
   [[ -n "$sha" ]] || continue
   log "reverting $sha"
   if ! git -C "$wt" revert --no-commit --no-edit "$sha" >&2; then
-    # A conflict only in documentation (CHANGELOG.md and the like) doesn't affect the plugin; keep HEAD's copy and
-    # carry on. Any conflict in code is a real one: stop and leave the worktree for inspection.
+    # A conflict only in documentation (CHANGELOG.md, AUTHORS, and the like) doesn't affect the plugin; keep HEAD's
+    # copy and carry on. Any conflict in code is a real one: stop and leave the worktree for inspection.
     conflicted="$(git -C "$wt" diff --name-only --diff-filter=U)"
-    if [[ -n "$conflicted" ]] && ! grep -v -E '\.md$|^CHANGELOG' <<<"$conflicted" >/dev/null; then
+    if [[ -n "$conflicted" ]] && ! grep -v -E '\.md$|^CHANGELOG|^AUTHORS$' <<<"$conflicted" >/dev/null; then
       log "revert of $sha conflicts only in docs ($(tr '\n' ' ' <<<"$conflicted")); keeping HEAD's copy"
       while IFS= read -r f; do git -C "$wt" checkout HEAD -- "$f" && git -C "$wt" add -- "$f"; done <<<"$conflicted"
     else
