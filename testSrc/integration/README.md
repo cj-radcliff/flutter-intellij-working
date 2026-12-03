@@ -181,7 +181,9 @@ why the spec pins it. `DART_PLUGIN_VERSION=506.1.0` is the last Dart plugin that
 person reading logs, decides what counts as red: the plugin must be the broken one, every step before the trigger
 must have passed, and the failure must be an assertion in the oracle part the spec names.
 
-To watch the same two builds yourself instead of trusting the script, use **witness mode**:
+To watch the two runs yourself instead of trusting the script, add `--mode visible` to the walkthrough recorder
+(see "Watch a test, or record it as a walkthrough" above) around either command; a window opens on your desktop with the IDE inside
+while the test drives it. To drive the same builds **by hand**, use the launcher:
 
 ```bash
 tool/agent-testing/launch-ide.sh --label broken --ide-version 252.28238.7 --dart-version 506.1.0 \
@@ -203,8 +205,8 @@ Give the agent one of these, and point it at the skills:
 | A test | *certify `<TestClass>`* | `agent-testing-run-integration-test` | red → green ×3, `run-result.json`s, an evidence report |
 
 **The agent stops and waits for you eight times**: after the seam gate (CP1), with the spec (CP2) and the red-build
-strategy (CP3), with the test before any run (CP4), to show you the broken build on your desktop (CP5), on any
-non-mechanical repair (CP6), to show you the fixed build (CP7), and for sign-off (CP8). At each one it shows a short
+strategy (CP3), with the test before any run (CP4), to let you watch the test run and fail on the broken build (CP5), on any
+non-mechanical repair (CP6), to let you watch it run and pass on the fixed build (CP7), and for sign-off (CP8). At each one it shows a short
 card and waits for `approve`, `change: <what>`, or `stop`; you can ask questions first, and asking never advances it.
 What to look for at each checkpoint is in [`specs/CHECKPOINTS.md`](specs/CHECKPOINTS.md). Every approval is recorded
 in one place, the Approvals table of the evidence report, and a spec is only `certified` after your CP8.

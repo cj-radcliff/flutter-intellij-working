@@ -308,13 +308,19 @@ Settings › Plugins), the harness records the reported version and the zip's
 sha256 in `run-result.json`, and the classifier rejects a red without the stamp
 or a green with it.
 
-**Witness mode.** After certification the user can ask to see the before and
-after themselves. The skill launches the same IDE build with the same broken
+**Witness.** The user can watch the proof rather than trust the classifier.
+The default is to watch the **test itself** run, visibly, on the broken and
+then the real build (on Linux the walkthrough recorder's visible mode opens the
+test's display in a window on the desktop; on macOS and Windows the test
+already runs on the desktop), with the agent narrating which spec step is
+happening and where the failure or pass should land; the run is recorded as a
+walkthrough for later review. Optionally, the user can also drive the same
+builds by hand: the skill launches the same IDE build with the same broken
 and then the same real plugin in a private sandbox, verifies from the running
 IDE's log that the intended build loaded (or kills it), tells the user the
 spec's steps and expected outcome, and files the log evidence next to the
-automated runs. A disagreement between what the user saw and what the test
-reported is a finding.
+automated runs. Either way, a disagreement between what the user saw and what
+the test reported is a finding.
 
 ### 5.8 Diagnosis and repair policy
 
@@ -349,9 +355,9 @@ process stops at eight points and waits for an explicit `approve`:
 | 2 Spec review | authoring | the spec, assumptions, disclosure | do the steps and the four-part oracle describe the workflow |
 | 3 Red-build strategy | the first red | how "broken" is made, what should trip, what would hide the fault | would a human seeing that build see the bug |
 | 4 Test review | any certification run | spec ↔ code mapping, every shortcut justified | does the code mean the spec |
-| 5 Witness broken | green runs | the broken build on their desktop | is that the reported bug |
+| 5 Witness broken | green runs | the test running visibly on the broken build | does it do the spec's steps and fail where the spec says |
 | 6 Repair approval | continuing after a non-mechanical repair | before/after | is it still the spec's test |
-| 7 Witness fixed | sign-off | the real build on their desktop | does it match the expected outcome |
+| 7 Witness fixed | sign-off | the test running visibly on the real build | does it match the expected outcome |
 | 8 Sign-off | `certified` | summary table, approvals, findings | certify, with their name |
 
 Three rules make this hold: a question or a `change:` is not an approval and
@@ -361,7 +367,8 @@ CP1), so a reviewer checks one table to know whether the process was followed;
 and `certified` is a status only a person can grant (CP8). Locator and wait
 repairs are mechanical and don't stop; anything that changes a step, a fixture,
 or the harness does (CP6). CP5 and CP7 are the witness runs of §5.7, now
-default rather than optional. The checklist for the person is
+default rather than optional: the person watches the automated test, and may
+additionally drive the build by hand. The checklist for the person is
 `testSrc/integration/specs/CHECKPOINTS.md`.
 
 ## 6. Rollout and Metrics

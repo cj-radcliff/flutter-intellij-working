@@ -1,6 +1,6 @@
 ---
 name: agent-testing-run-integration-test
-description: Certify an agent-authored integration test for the Flutter or Dart IntelliJ plugins by proving it fails on a deliberately broken plugin build and passes on the real one, classifying failures from run-result.json, repairing test defects within a budget without weakening the oracle, and producing an evidence report with logs, screenshots, and a walkthrough. Modes certify (red then green, for every new or changed test), repro (red only, for open bugs), check (green only, for already-certified tests), and witness (the user runs the broken and the fixed build by hand in a verified sandbox). Use after agent-testing-author-integration-test. Don't use to write specs or tests.
+description: Certify an agent-authored integration test for the Flutter or Dart IntelliJ plugins by proving it fails on a deliberately broken plugin build and passes on the real one, classifying failures from run-result.json, repairing test defects within a budget without weakening the oracle, and producing an evidence report with logs, screenshots, and a walkthrough. Modes certify (red then green, for every new or changed test), repro (red only, for open bugs), check (green only, for already-certified tests), and witness (the user watches the test run visibly on the broken and the fixed build; optionally runs them by hand in a verified sandbox). Use after agent-testing-author-integration-test. Don't use to write specs or tests.
 ---
 
 # Skill: Run and Certify an Integration Test
@@ -28,7 +28,7 @@ recorder.
 | `certify` | Every new or modified test, from any `agent-testing-*-to-spec` path | **Valid red** on the broken build, then **green** `N_green` times on the real build, same test bytes |
 | `repro` | Open bugs with no fix yet | **Valid red** on `HEAD`. Test is tagged `unvalidated-repro` until a fix passes `certify` |
 | `check` | Tests already certified (new IDE build, new OS, periodic run) | Green `N_green` times |
-| `witness` | The user wants to **see** the before and after with their own hands | Same two builds the automated runs used, each launched by `launch-ide.sh` and verified from its own log; a report per build |
+| `witness` | The user wants to **see** the before and after | The test itself, run visibly (`record_walkthrough.sh --mode visible` on Linux; the desktop elsewhere) on the same two builds the automated runs used, recorded as a walkthrough. On request, the same builds launched by hand with `launch-ide.sh`, verified from the IDE's own log |
 
 `N_red = 1` for deterministic faults; `3` when the spec's Requirements say
 intermittent or freeze. `N_green = 3` for `ui`, `5` for `platform`. A mixed
@@ -47,7 +47,7 @@ loaded. Three things make that checkable instead of assumed:
 - `parse_run_result.py` refuses a red whose `pluginVersion` lacks the stamp
   and a green that has it. A stale sandbox or an ignored `-Pflutter.plugin.zip`
   therefore shows up as `environment`, never as a result.
-- `tool/agent-testing/launch-ide.sh` (witness mode, below) only hands the user
+- `tool/agent-testing/launch-ide.sh` (by-hand witness, below) only hands the user
   an IDE after proving from that IDE's log that the sandbox paths, the plugin
   version, and the jar's sha256 are the ones asked for. It kills the IDE
   otherwise.
@@ -155,14 +155,36 @@ the named thread in the named frame in two dumps at least 5 s apart.
 ### Checkpoint CP5: witness the broken build
 
 After the first **valid red** and before any green run, unless the person said
-`skip witness` at CP4: launch the broken build on their desktop with
-`tool/agent-testing/launch-ide.sh --label broken --ide-version <pinned>
---plugin-zip <broken.zip> --project <fixture project> [...]` (it verifies the
-build from the IDE's own log before handing over), tell them the spec's Steps
-in user words and what the symptom should look like, and show the CP5 card
-from [`CHECKPOINTS.md`](../../../testSrc/integration/specs/CHECKPOINTS.md). Wait. `approve: I saw it` → CP5 row. `change: that's a different
-symptom` → that is a finding about the red build or the spec: stop and report;
-don't continue to green.
+`skip witness` at CP4: **run the test again, visibly, on the broken build**,
+so they watch the automated test do the steps and fail. The person watches;
+the test drives. Ask once, before the first witness run, how they want to
+watch (Linux: a window on their desktop via `record_walkthrough.sh --mode
+visible --size 1600x900`; macOS and Windows: the test already runs on the
+desktop). `--mode visible` refuses to start without the desktop's `DISPLAY`
+or `WAYLAND_DISPLAY`, and the shell you run in usually has neither (the
+headless runs unset them): ask the person for the values from a terminal on
+their desktop (`echo $DISPLAY $WAYLAND_DISPLAY`, typically `:0` or
+`wayland-0`) and set them on this command only. Then:
+
+```bash
+DISPLAY=:0 AGENT_TESTING_MODE=red .agents/skills/record-test-walkthrough/scripts/record_walkthrough.sh \
+  --mode visible --size 1600x900 --out <evidence-dir>/witness/broken -- \
+  ./gradlew --no-daemon integration --tests <fqcn> -Pide.version=<pinned> -Pflutter.plugin.zip=<broken.zip>
+```
+
+Before starting it, tell them what they will see, Step by Step from the spec
+("the wizard opens; the test picks Kotlin and cancels; then New Project again;
+it should fail there because the SDK dropdown is empty, O4"), and that they
+must not click in the window. Afterwards show the `parse_run_result.py
+--expect red` line for this run (it must be a valid red too; it is the same
+test bytes), the plugin version from `run-result.json`, and the CP5 card from
+[`CHECKPOINTS.md`](../../../testSrc/integration/specs/CHECKPOINTS.md). Wait.
+
+`approve` → CP5 row. `also by hand` → launch the broken build for them with
+`launch-ide.sh` (section 7) and re-present the card afterwards. `change: it
+didn't do what the spec says` → a test defect: repair (CP6 rules) and redo the
+red. `change: that's a different symptom` → a finding about the red build or
+the spec: stop and report; don't continue to green.
 
 ### 4. Green runs
 
@@ -242,12 +264,17 @@ to try harder.** When the test runs cleanly on the broken build and passes:
 
 ### Checkpoint CP7: witness the fixed build
 
-After green ×`N_green`, unless `skip witness`: same as CP5 with the real plugin
-(`--label fixed --plugin-zip build/distributions/Flutter.zip`). The person
-does the steps and should see the spec's Expected outcome. Disagreement
-between what they see and what the test reported is a **finding**: record it
-in the report and `FINDINGS.md`, and do not proceed to CP8 until it is
-understood.
+After green ×`N_green`, unless `skip witness`: same as CP5 with the real plugin.
+On Linux the cheapest way is to make the **last green run** the visible,
+recorded one (`--mode visible` on the walkthrough command in step 4) with the
+person watching; it then serves as green N, the walkthrough, and CP7 at once.
+If they weren't watching, run it once more visibly. Tell them the spec's
+Expected outcome before it starts; afterwards show the `VALID-GREEN` line and
+the CP7 card. The person should see the test do the steps and the outcome
+the spec describes. Disagreement between what they see and what the test
+reported is a **finding**: record it in the report and `FINDINGS.md`, and do
+not proceed to CP8 until it is understood. `also by hand` → section 7 with
+`--label fixed`.
 
 ### 6. Evidence report
 
@@ -260,7 +287,7 @@ bundle.sha256
 broken-build.diff    the revert, merge-base range, or fault patch
 red/run-result.json  + idea.log slice + screenshots
 green-1..N/          run-result.json each
-witness/<label>/     manifest.json, report output, idea.log slice (witness mode)
+witness/<label>/     walkthrough of the visible run (CP5/CP7); manifest.json, report output, idea.log slice if run by hand
 walkthrough/         from the last green run (Linux); per-step screenshots elsewhere
 git-status.txt       `git status --porcelain src resources` after everything: must be empty
 ```
@@ -278,7 +305,7 @@ Summary table in `report.md`:
 | Repairs | count, what changed, why |
 | Plugin-off control | failed as expected / not run |
 | Build identity | `pluginVersion` + `pluginZipSha256` from red and green `run-result.json` |
-| Witness | builds the user ran by hand, what they saw, agrees with red/green? / not run |
+| Witness | CP5/CP7: who watched which builds, what they saw, agrees with red/green?; by-hand runs if any / skipped |
 | Verdict | **certified** (only with a CP8 row) / unvalidated-repro / flaky / product finding / blocked / parked |
 | Suggested commit message | |
 
@@ -297,11 +324,12 @@ Report to the user with the verdict and the path, and list every finding
 that is not a defect of the test under certification (new `FINDINGS.md`
 entries, issues to file). Commit to the local branch only if asked. Never push.
 
-### 7. Witness mode: the user sees it themselves
+### 7. Witness by hand: the user drives the IDE themselves
 
-Offer this after every `certify` or `repro`, and run it whenever the user
-asks to "see the bug", "try the broken build", "run before and after", or
-doubts a result. It is the human check on the automated proof, and it uses
+The default witness (CP5, CP7) is watching the **test** run. This section is
+the optional extra, for when the user says `also by hand`, "let me try the
+broken build", or doubts that the test and a person would see the same thing.
+It is the human check on the automated proof, and it uses
 the **same** builds, IDE version, Dart version, and project the test used, so
 what the user sees is what the test saw.
 
@@ -335,8 +363,8 @@ For each build, in this order (broken first, so the fix is seen against the bug)
    `witness/<label>/` in the evidence directory.
 5. Repeat with `--label fixed --plugin-zip build/distributions/Flutter.zip`.
 
-Add a **Witness** row to the report's summary table: which builds the user
-saw, what they observed, and whether it matched the automated red and green.
+Add what they saw to the **Witness** row of the report's summary table, next
+to the watched runs, and whether it matched the automated red and green.
 A disagreement between the user and the test is a finding; record it and stop.
 
 Pitfalls the launcher exists for, so you recognise them if something else is

@@ -118,13 +118,26 @@ action ID but the spec says click the button` · a question ("show me `openProje
 **When:** after the first **valid red**, before the green runs. Skill: `agent-testing-run-integration-test`.
 Default on; you can say `skip witness` at CP4 or here.
 
-**You see:** the broken build running on your desktop (`tool/agent-testing/launch-ide.sh --label broken ...`, which
-first verifies from the IDE's own log that it loaded that exact build), and the spec's Steps in user words with
-what the symptom should look like. Settings › Plugins shows the `-broken-` version if you want to check.
+**You see:** the **test itself** running on the broken build, on screen: the agent re-runs the red run visibly
+(on Linux, `record_walkthrough.sh --mode visible`, which opens a window on your desktop with the IDE inside; on
+macOS and Windows the test already runs on your desktop) and tells you, before it starts, which spec Step each
+thing you are about to see corresponds to and where the failure should land. Don't click in the window. The run is
+also recorded as a screenshot walkthrough, so you can review it afterwards, and so can a CP8 reviewer who wasn't
+there.
 
-**Check:** Do the steps, do you see the bug? Is it the bug from the report, or something else that also fails?
+This is the automated test being witnessed, not you repeating the steps by hand. The question is not only "is the
+bug real" but "does this test do what the spec says, and fail where the spec says".
 
-**Typical answers:** `approve: I saw it` · `change: that's a different symptom than the report` · `skip witness`.
+**Check:** Did what happened on screen match the spec's Steps, in order, with nothing extra? Did it fail at the
+oracle part CP3 named, with the symptom from the report, and not earlier (a locator miss or a timeout is a test
+defect, not a red)? Is the plugin the broken one (the agent shows the `-broken-` version from the run log)?
+
+**Optional, by hand:** say `also by hand` and the agent launches the same broken build on your desktop with
+`tool/agent-testing/launch-ide.sh --label broken ...` (verified from the IDE's own log) so you can do the steps
+yourself. Useful once per bug when you want to confirm the bug is real independently of the test; not the default.
+
+**Typical answers:** `approve: I saw it fail at O4` · `change: it never opened the wizard the way the spec says` ·
+`change: that's a different symptom than the report` · `also by hand` · `skip witness`.
 
 ---
 
@@ -145,13 +158,16 @@ stopped on its own; if it didn't, `stop`).
 
 ## CP7 — Witness the fixed build
 
-**When:** after green ×N. Same mechanics as CP5 with the real plugin. Default on; skippable.
+**When:** after green ×N. Same mechanics as CP5 with the real plugin: the agent runs the test visibly on the real
+build (this can be the last green run itself, recorded as the walkthrough). Default on; skippable.
 
-**Check:** Do the steps; the outcome should be what the spec's Expected outcome says. If what you see and what the
-test reported disagree, that's a finding, not a detail: say so and the agent records it.
+**Check:** Watch the test do the steps; the outcome on screen should be what the spec's Expected outcome says, and
+the test should pass on exactly that. If what you see and what the test reported disagree (the test passed but the
+screen didn't show the expected outcome, or the test checked something other than what you watched), that's a
+finding, not a detail: say so and the agent records it. `also by hand` is available here too.
 
 **Typical answers:** `approve: I saw it work` · `change: the version label never filled in; the test should have
-checked that` · `skip witness`.
+checked that` · `also by hand` · `skip witness`.
 
 ---
 
@@ -178,9 +194,9 @@ status stays `authored`).
 | 2 | `*-to-spec` | authoring | spec + assumptions | row CP2 with spec hash |
 | 3 | `*-to-spec` (bug/change) or runner preflight | first red | strategy card | row CP3 |
 | 4 | `author-integration-test` | any certify run | spec↔code mapping | row CP4 with test hash |
-| 5 | `run-integration-test` | green runs | broken IDE on screen | row CP5 |
+| 5 | `run-integration-test` | green runs | the test running visibly on the broken build | row CP5 |
 | 6 | `run-integration-test` | continuing after a non-mechanical repair | before/after | row CP6 |
-| 7 | `run-integration-test` | sign-off | real IDE on screen | row CP7 |
+| 7 | `run-integration-test` | sign-off | the test running visibly on the real build | row CP7 |
 | 8 | `run-integration-test` | marking `certified` | summary table | row CP8; catalog updated |
 
 Rules: present the card, then **wait**; answer questions and re-present; record every approval with the version
