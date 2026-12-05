@@ -158,36 +158,36 @@ line by line.
 
 ### 1. See a certified test go red and green (about 25 minutes, mostly waiting)
 
-Take `OpenProjectWithoutIdeaDirUITest` (spec: [`specs/open-project-without-idea-dir.md`](specs/open-project-without-idea-dir.md),
-flutter/flutter-intellij#8845). Build the plugin **without the fix** in a throwaway worktree, run the test against it,
-then against the real plugin:
+> **Example being replaced.** The test that used to be shown here, `OpenProjectWithoutIdeaDirUITest`
+> (flutter/flutter-intellij#8845), was retired on 2026-12-05: it was certified on IntelliJ 2025.2, but the plugin's
+> `sinceBuild` is now 253 and on 2025.3 and later the platform handles the missing `.idea/` directory itself, so no
+> supported build can make it go red (see [`specs/FINDINGS.md`](specs/FINDINGS.md)). A new example will take its
+> place when the next certified test lands. The shape of the exercise is unchanged:
 
 ```bash
-ZIP=$(tool/agent-testing/build-broken-plugin.sh --repo flutter --revert e965bb8d9 \
-      --patch testSrc/integration/specs/red-builds/open-project-without-idea-dir.import.patch)   # prints the zip path; ~3 min
-DART_PLUGIN_VERSION=506.1.0 AGENT_TESTING_MODE=red ./gradlew --no-daemon integration \
-  --tests io.flutter.integrationTest.OpenProjectWithoutIdeaDirUITest -Pide.version=252.28238.7 -Pflutter.plugin.zip="$ZIP"
-python3 .agents/skills/agent-testing-run-integration-test/scripts/parse_run_result.py build/agent-testing/run-result.json --expect red --expect-oracle O2
-#   -> VALID-RED ... phase=ORACLE id=O2   (the welcome screen stayed; the plugin version is stamped "-broken-")
-DART_PLUGIN_VERSION=506.1.0 ./gradlew --no-daemon integration \
-  --tests io.flutter.integrationTest.OpenProjectWithoutIdeaDirUITest -Pide.version=252.28238.7
+# 1. Build the plugin WITHOUT the fix, in a throwaway worktree (prints the zip path; ~3 min)
+ZIP=$(tool/agent-testing/build-broken-plugin.sh --repo flutter --revert <fix-sha>)
+# 2. Run the test against it; the spec names the IDE build and the oracle part that must fail
+AGENT_TESTING_MODE=red ./gradlew --no-daemon integration \
+  --tests io.flutter.integrationTest.<TestClass> -Pide.version=<build> -Pflutter.plugin.zip="$ZIP"
+python3 .agents/skills/agent-testing-run-integration-test/scripts/parse_run_result.py build/agent-testing/run-result.json --expect red --expect-oracle <O?>
+#   -> VALID-RED ... phase=ORACLE id=<O?>   (the plugin version is stamped "-broken-")
+# 3. Run it against the real plugin
+./gradlew --no-daemon integration --tests io.flutter.integrationTest.<TestClass> -Pide.version=<build>
 python3 .agents/skills/agent-testing-run-integration-test/scripts/parse_run_result.py build/agent-testing/run-result.json --expect green
 #   -> VALID-GREEN
 ```
 
-(The `--patch` restores one import the reverted code needs; the spec's certification plan names it. `252.28238.7` is
-IntelliJ IDEA 2025.2, the build in the bug report; on 2026.2 the bug doesn't reproduce, which is
-why the spec pins it. `DART_PLUGIN_VERSION=506.1.0` is the last Dart plugin that runs on 2025.2.) The script, not a
-person reading logs, decides what counts as red: the plugin must be the broken one, every step before the trigger
-must have passed, and the failure must be an assertion in the oracle part the spec names.
+The script, not a person reading logs, decides what counts as red: the plugin must be the broken one, every step
+before the trigger must have passed, and the failure must be an assertion in the oracle part the spec names.
 
 To watch the two runs yourself instead of trusting the script, add `--mode visible` to the walkthrough recorder
 (see "Watch a test, or record it as a walkthrough" above) around either command; a window opens on your desktop with the IDE inside
 while the test drives it. To drive the same builds **by hand**, use the launcher:
 
 ```bash
-tool/agent-testing/launch-ide.sh --label broken --ide-version 252.28238.7 --dart-version 506.1.0 \
-  --plugin-zip "$ZIP" --project /tmp/some_flutter_app --delete-idea-dir
+tool/agent-testing/launch-ide.sh --label broken --ide-version <build> \
+  --plugin-zip "$ZIP" --project /tmp/some_flutter_app
 ```
 
 It opens the IDE on your desktop only after verifying, from the IDE's own log, that it loaded the build you asked for.

@@ -1,5 +1,14 @@
 # Open an existing Flutter project that has no `.idea/` directory
 
+> **Retired 2026-12-05.** This test was certified on IntelliJ IDEA 2025.2
+> (`252.28238.7`): red with the fix reverted, green 3/3, witnessed by hand.
+> The plugin now requires 2025.3 (`sinceBuild=253`), and on 2025.3
+> (`253.28294.334`) and 2026.2 (`262.10968.63`) the platform opens a project
+> without `.idea/` correctly even with the fix reverted (`mutant-survived`), so
+> no supported build can prove the test detects anything. The test class and
+> its red-build patch were deleted; this spec and the certification record are
+> kept as history. See `FINDINGS.md`, "#8845 no longer reproducible on 253+".
+
 **Goal:** as a Flutter developer, I want to open a freshly cloned Flutter
 project (no `.idea/` directory) in IntelliJ IDEA and have it open as a Flutter
 project.
@@ -114,3 +123,7 @@ the Flutter toolbar (device selector) is present.
   build survives (`mutant-survived`), so a certification there proves nothing.
 - **Witness:** done 2026-11-13 by hand on both builds via `launch-ide.sh`;
   broken: welcome screen stays after OK, fixed: project opens.
+- **Retirement check (2026-12-05):** same red build on `253.28294.334` with
+  Dart 511.0.0: all four oracles passed on the broken plugin
+  (`SNAPSHOT-broken-20261203-235716`); green also passed. No supported build
+  left on which the fault is observable.
