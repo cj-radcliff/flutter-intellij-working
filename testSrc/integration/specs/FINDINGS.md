@@ -11,6 +11,13 @@ Format: **title** · date · where it bit · what it is · what we did · status
 
 ---
 
+## #8845 no longer reproducible on 253+; `OpenProjectWithoutIdeaDirUITest` retired
+
+- **Date:** 2026-12-05 · **Where:** after upstream moved `sinceBuild` to 253 (Dart 511.0.0); check run on IU 253.28294.334, Linux.
+- **What:** with the fix (`e965bb8d9`) reverted, the test passes on 2025.3 exactly as it did on 2026.2 (`mutant-survived`: O1–O4 all `ok`, plugin `SNAPSHOT-broken-20261203-235716`). The platform's own project-open path now handles a folder without `.idea/`, so the plugin code the fix touched is no longer between the user and the symptom. The test could only go red on 2025.2, which the plugin no longer supports.
+- **What we did:** retired the test: deleted `OpenProjectWithoutIdeaDirUITest.kt` and `red-builds/open-project-without-idea-dir.import.patch`; kept the spec with a retirement note and the 2026-11-13 certification record; catalog row is `retired`. The quickstart's red/green example is pending a replacement.
+- **Status:** closed. General rule it suggests: when `sinceBuild` moves, re-run every certified test's red on the new floor build; a test that can't go red on any supported build is retired, not kept as a green-only test.
+
 ## #9013 (SDK-path freeze) resists deterministic reproduction; parked
 
 - **Date:** 2026-12-02 · **Where:** MVP T2 certification, nine broken-build runs on IU 262 and 261.
