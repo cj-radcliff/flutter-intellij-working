@@ -329,13 +329,14 @@ abstract class FlutterIdeUITest {
    * `update()` or a missing `plugin.xml` entry is caught instead of silently skipped. Use this for every action a spec
    * drives by ID; pass the editor or tool window as [component] when enablement depends on context.
    */
-  protected fun invokeFlutterAction(actionId: String, component: UiComponent? = null, place: String = "FlutterUITest") {
+  protected fun invokeFlutterAction(actionId: String, component: UiComponent? = null, place: String = "FlutterUITest", now: Boolean = true) {
     val registered = driver.withContext(OnDispatcher.EDT) { driver.service(ActionManager::class).getAction(actionId) != null }
     if (!registered) error("Action '$actionId' is not registered. Check plugin.xml, and that the plugin loaded.")
     try {
       // The SDK's invokeAction calls tryToExecute(action, null, component, place, now) and throws if the callback was
-      // rejected (disabled or invisible in this context).
-      driver.invokeAction(actionId, now = true, component = component?.component, place = place)
+      // rejected (disabled or invisible in this context). Pass now = false for an action that may open a modal dialog:
+      // a synchronous call would only return when the dialog closes, blocking every later Driver call.
+      driver.invokeAction(actionId, now = now, component = component?.component, place = place)
     }
     catch (e: IllegalStateException) {
       throw AssertionError("Action '$actionId' was rejected (disabled or not visible in this context): ${e.message}", e)

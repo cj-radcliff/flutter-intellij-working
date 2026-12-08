@@ -9,6 +9,7 @@ package io.flutter.integrationTest
 import com.intellij.driver.client.ProjectRef
 import com.intellij.driver.client.Remote
 import com.intellij.driver.sdk.singleProject
+import com.intellij.driver.sdk.ui.ui
 import io.flutter.integrationTest.utils.Platform
 import io.flutter.integrationTest.utils.RunResult
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -84,8 +85,24 @@ class FlutterUpgradeReplacesDartSdkUITest : ExistingProjectUITest("upgrade_sdk_a
       }
     }
 
-    step("3 Choose Tools > Flutter > Flutter Upgrade", trigger = true) {
-      invokeFlutterAction("flutter.upgrade")
+    var confirmationShown = false
+    step("3 Choose Tools > Flutter > Flutter Upgrade; if the IDE asks to confirm, choose Continue with upgrade", trigger = true) {
+      // now = false: a build may show a modal confirmation first (PR #9092), and a synchronous call would block on it.
+      invokeFlutterAction("flutter.upgrade", now = false)
+      waitUntil("the upgrade to start, or a confirmation dialog to appear", timeout = 1.minutes) {
+        val continueButton = driver.ui.xx("//div[@class='JButton' and contains(@visible_text, 'Continue with upgrade')]").list().firstOrNull()
+        if (continueButton != null) {
+          confirmationShown = true
+          println("The IDE asked to confirm the upgrade; choosing 'Continue with upgrade'")
+          continueButton.click()
+          false
+        }
+        else {
+          var text = ""
+          inFrame { text = consoleText(sinceOffset = consoleBefore) }
+          text.lowercase().contains("flutter.bat") && text.contains("upgrade")
+        }
+      }
     }
 
     var console = ""
@@ -101,7 +118,7 @@ class FlutterUpgradeReplacesDartSdkUITest : ExistingProjectUITest("upgrade_sdk_a
           processFinished(console)
         }
       }.onFailure { println("flutter upgrade still running after 5 minutes; continuing") }
-      recordDiagnostics(console)
+      recordDiagnostics(console, confirmationShown)
     }
 
     assertOracle("O2", "the console shows flutter.bat from the throwaway SDK running upgrade") {
@@ -147,7 +164,7 @@ class FlutterUpgradeReplacesDartSdkUITest : ExistingProjectUITest("upgrade_sdk_a
    * under the SDK (with its parent), the `dart-sdk.old*` folders left behind, and whether the test itself can rename
    * `dart-sdk` now (renamed straight back).
    */
-  private fun recordDiagnostics(console: String) {
+  private fun recordDiagnostics(console: String, confirmationShown: Boolean) {
     val out = RunResult.defaultPath().parent.resolve("diagnostics-7668")
     Files.createDirectories(out)
     Files.writeString(out.resolve("messages-console.txt"), console)
@@ -193,6 +210,7 @@ class FlutterUpgradeReplacesDartSdkUITest : ExistingProjectUITest("upgrade_sdk_a
     }
     val report = buildString {
       appendLine("SDK: $sdk")
+      appendLine("Confirmation dialog shown before the upgrade: $confirmationShown")
       appendLine("engine.stamp: ${runCatching { engineStamp.readText().trim() }.getOrDefault("?")}")
       appendLine("engine-dart-sdk.stamp: ${runCatching { dartStamp.readText().trim() }.getOrDefault("?")}")
       appendLine("dart-sdk.old* left behind: ${leftovers.ifEmpty { "none" }}")

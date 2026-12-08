@@ -87,7 +87,7 @@ the script exist in a unit test.
 |---|---|---|---|
 | 1 | Prepare | Open the existing Flutter project and wait for indexing | `startIdeOnProject()` |
 | 2 | Prepare | (fixture) The SDK on disk is now older than the engine it is about to upgrade to | write a wrong hash into `bin/cache/engine-dart-sdk.stamp` |
-| 3 | Upgrade | **(trigger)** Choose *Tools › Flutter › Flutter Upgrade* | `invokeFlutterAction("flutter.upgrade")` |
+| 3 | Upgrade | **(trigger)** Choose *Tools › Flutter › Flutter Upgrade*. If the IDE asks to confirm (PR #9092's Windows warning), choose *Continue with upgrade*: the user wants to upgrade from the IDE | `invokeFlutterAction("flutter.upgrade", now = false)`, then click the `Continue with upgrade` button if it appears |
 | 4 | Upgrade | Watch the *Messages* tool window until the Dart SDK update finishes or fails | `waitUntil` on the stamp file and the *Messages* console |
 
 ## Expected outcome
