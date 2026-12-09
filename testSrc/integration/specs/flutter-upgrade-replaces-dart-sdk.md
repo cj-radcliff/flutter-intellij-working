@@ -17,21 +17,26 @@ a throwaway Flutter SDK that the test is allowed to change.
 
 ## Target seam
 
-- `flutter.upgrade` action in `plugin.xml` →
+- **Dart plugin (the cause, established 2026-12-08):**
+  `com.jetbrains.lang.dart.ide.toolingDaemon.createDtdCommandLine` and
+  `com.jetbrains.lang.dart.ide.devtools.DartDevToolsService.startService`
+  start `dart tooling-daemon` and `dart devtools` with
+  `withWorkDirectory(sdk.homePath)`. On Windows a running process holds its
+  working directory, so `bin/cache/dart-sdk` can't be renamed while either
+  runs. Evidence: the same `dart tooling-daemon` blocks the rename with its
+  working directory inside `dart-sdk` and doesn't block it with its working
+  directory elsewhere (`cwd_experiment.ps1`). In a live IDE, the rename
+  worked only once both the tooling daemon and DevTools were stopped; the
+  analysis server, the device daemon, and `fsnotifier` kept running and
+  didn't block it (`lock_holder_probe.py`). The earlier conclusion that the
+  analysis server held the folder was wrong: the bisection retried the rename
+  immediately after each kill, and the lock releases a few seconds after the
+  process ends.
+- **Flutter plugin (the path the user drives):** `flutter.upgrade` →
   `io.flutter.actions.FlutterUpgradeAction.startCommand` →
-  `io.flutter.sdk.FlutterCommand.startInConsole` (`Type.UPGRADE`; also flags a
-  pub action as in progress through `DartPlugin.setPubActionInProgress`).
-  This is the only plugin code on the path, and where a fix would go: release
-  whatever the IDE holds under the SDK before the upgrade starts, and start it
-  again afterwards.
-- **Provisional ownership.** Outside the IDE, on this machine, a
-  `dart language-server`, `dart tooling-daemon`, or plain `dart.exe` started
-  from a copy of `dart-sdk` did **not** stop `Rename-Item dart-sdk`
-  (experiment 2026-12-08, `lock_experiment.ps1` in the session scratch). So the
-  handle that blocks the rename is still unknown. If the repro shows it is
-  held by something the plugins can't release (antivirus, the platform's
-  indexer with no API to pause), this spec is rejected for ownership, and the
-  evidence goes to the user.
+  `FlutterCommand.startInConsole` (`Type.UPGRADE`). It can't release the lock
+  without depending on the Dart plugin's internals. With an unfixed Dart
+  plugin, its job is to explain the failure.
 
 **Why not a unit test:** the observable is whether a real
 `flutter.bat upgrade`, started by our action with the IDE and its SDK
@@ -153,3 +158,9 @@ the outcome is fixed on disk, so it can't change O2–O4.
 - **N_red:** 1 for the first attempt. If the lock holder turns out to be
   something started on a timer (indexing, antivirus), raise it to 3 and treat
   a partial red as *intermittent*.
+- **Dart-plugin fix (2026-12-08):** the seam is the Dart plugin's, so the
+  certification runs on the Dart side, with the Flutter plugin held at `HEAD`
+  (`-Pflutter.plugin.zip=<HEAD build>`). Red: `DART_PLUGIN_ZIP` built from
+  `flutter/dart-intellij-third-party` `upstream/main` (512.0.0, `60b21c02a`).
+  Green: the same base plus the working-directory fix
+  (branch `fix/7668-dtd-devtools-cwd`).

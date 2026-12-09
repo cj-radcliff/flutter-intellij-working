@@ -35,12 +35,12 @@ import kotlin.time.Duration.Companion.minutes
  * Run *Flutter Upgrade* from inside the IDE with a project open, and check that the upgrade replaces the SDK's cached
  * Dart SDK without file-lock errors (`Rename-Item ... being used by another process`), as it does from a terminal.
  *
- * Spec: `testSrc/integration/specs/flutter-upgrade-replaces-dart-sdk.md` (issue #7668, open; `unvalidated-repro`).
+ * Spec: `testSrc/integration/specs/flutter-upgrade-replaces-dart-sdk.md` (issue #7668; certified against the Dart-plugin
+ * fix that stops running the Tooling Daemon and DevTools in the SDK directory).
  * Windows only. Changes its SDK, so it needs `FLUTTER_SDK` set to a throwaway SDK made by
  * `testData/integration/sdk-fixtures/make-disposable-sdk.ps1`.
  */
 @Tag("agent-generated")
-@Tag("unvalidated-repro")
 @EnabledOnOs(OS.WINDOWS)
 class FlutterUpgradeReplacesDartSdkUITest : ExistingProjectUITest("upgrade_sdk_app") {
 
