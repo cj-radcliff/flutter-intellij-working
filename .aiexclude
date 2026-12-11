@@ -1,0 +1,28 @@
+# Build & Compiler Outputs
+/build/
+/out/
+bin/main/
+bin/test/
+bin/integration/
+
+# Caches & Platform SDKs
+/.intellijPlatform/
+/.gradle/
+/.dart_tool/
+/.kotlin/
+/.sandbox/
+
+# Personal IDE state (untracked; shared .idea/ config stays visible)
+/.idea/workspace.xml
+/.idea/tasks.xml
+/.idea/shelf/
+/.idea/dictionaries/
+
+# Binary Archives & Third-Party Libraries
+/releases/
+third_party/lib/
+gradle/wrapper/gradle-wrapper.jar
+
+# High-volume Generated Assets & Legacy Docs
+resources/flutter/icons/
+/CHANGELOG-old.md

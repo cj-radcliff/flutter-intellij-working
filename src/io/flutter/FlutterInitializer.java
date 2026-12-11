@@ -5,6 +5,7 @@
  */
 package io.flutter;
 
+import com.google.common.annotations.VisibleForTesting;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
 import com.intellij.ide.browsers.BrowserLauncher;
@@ -29,10 +30,10 @@ import com.intellij.openapi.roots.ProjectRootManager;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.util.concurrency.AppExecutorUtil;
 import com.intellij.util.messages.MessageBusConnection;
-import de.roderick.weberknecht.WebSocketException;
+import io.flutter.analytics.Analytics;
+import io.flutter.analytics.AnalyticsConstants;
 import io.flutter.android.IntelliJAndroidSdk;
 import io.flutter.dart.DtdUtils;
-import io.flutter.dart.FlutterDartAnalysisServer;
 import io.flutter.devtools.DevToolsExtensionsViewFactory;
 import io.flutter.devtools.DevToolsUtils;
 import io.flutter.devtools.RemainingDevToolsViewFactory;
@@ -55,6 +56,7 @@ import io.flutter.utils.FlutterModuleUtils;
 import io.flutter.utils.OpenApiUtils;
 import io.flutter.view.InspectorViewFactory;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -68,6 +70,11 @@ import java.util.concurrent.atomic.AtomicLong;
  * @see ProjectOpenActivity for actions that run earlier.
  */
 public class FlutterInitializer extends FlutterProjectActivity {
+  /** The analytics places of clicks on the two SDK version warnings and on the "Try Gemini" notification. */
+  static final String SDK_UNSUPPORTED_PLACE = "FlutterSdkUnsupportedNotification"; //NON-NLS
+  static final String SDK_SUNSET_PLACE = "FlutterSdkSunsetNotification"; //NON-NLS
+  static final String GEMINI_PLACE = "FlutterGeminiNotification"; //NON-NLS
+
   private boolean toolWindowsInitialized = false;
 
   private boolean busSubscribed = false;
@@ -87,6 +94,11 @@ public class FlutterInitializer extends FlutterProjectActivity {
     FlutterSettings.getInstance().addListener(PluginLogger::updateLogLevel);
 
     log().info("Executing Flutter plugin startup for project: " + project.getName());
+
+    // If the New Flutter Project wizard has just created this project, report that now: it couldn't before the project was open.
+    // (First, so a failure in the rest of the startup can't lose the event.)
+    Analytics.reportPendingProjectCreation(project);
+
     // Disable the 'Migrate Project to Gradle' notification.
     FlutterUtils.disableGradleProjectMigrationNotification(project);
 
@@ -151,7 +163,7 @@ public class FlutterInitializer extends FlutterProjectActivity {
         }
         return null;
       })
-      .expireWith(FlutterDartAnalysisServer.getInstance(project))
+      .expireWith(FlutterProjectDisposable.getInstance(project))
       .finishOnUiThread(ModalityState.defaultModalityState(), result -> {
         edtInitialization(finalHasFlutterModule, project);
       })
@@ -229,12 +241,17 @@ public class FlutterInitializer extends FlutterProjectActivity {
     showAndroidStudioBotNotification(project);
 
     setUpDtdAnalytics(project);
+
+    if (hasFlutterModule) {
+      // Reported once the project's Dart Tooling Daemon connection is up: it delivers analytics events.
+      Analytics.reportSettingsSnapshotWhenReady(project);
+    }
   }
 
   private void setUpDtdAnalytics(Project project) {
     if (project == null) return;
     FlutterSdk sdk = FlutterSdk.getFlutterSdk(project);
-    if (sdk == null || !sdk.getVersion().canUseDtd()) return;
+    if (sdk == null) return;
     //Thread t1 = new Thread(() -> {
     //  UnifiedAnalytics unifiedAnalytics = new UnifiedAnalytics(project);
     //   TODO(helin24): Turn on after adding some unified analytics reporting.
@@ -245,7 +262,7 @@ public class FlutterInitializer extends FlutterProjectActivity {
 
   private void setUpThemeChangeNotifications(@NotNull Project project) {
     FlutterSdk sdk = FlutterSdk.getFlutterSdk(project);
-    if (sdk == null || !sdk.getVersion().canUseDtd()) return;
+    if (sdk == null) return;
     Thread t1 = new Thread(() -> {
       if (busSubscribed) return;
       final MessageBusConnection connection = ApplicationManager.getApplication().getMessageBus().connect();
@@ -313,7 +330,9 @@ public class FlutterInitializer extends FlutterProjectActivity {
               }
             });
           }
-          catch (WebSocketException e) {
+          // The Dart plugin changed its checked WebSocket exception type when it replaced
+          // Weberknecht. Catching the common base type keeps this call compatible with both APIs.
+          catch (Exception e) {
             log().error("Unable to send theme changed event", e);
           }
         })
@@ -334,22 +353,7 @@ public class FlutterInitializer extends FlutterProjectActivity {
       final FlutterSettings settings = FlutterSettings.getInstance();
       if (settings.isSdkVersionOutdatedWarningAcknowledged(version.getVersionText(), false)) return;
       OpenApiUtils.safeInvokeLater(() -> {
-        final Notification notification = new Notification(FlutterMessages.FLUTTER_NOTIFICATION_GROUP_ID,
-                                                           "Flutter SDK requires update",
-                                                           "Support for v" +
-                                                           version.getVersionText() +
-                                                           " of the Flutter SDK has been removed and we are no longer fixing issues that" +
-                                                           " result from this version. Consider updating to a more recent Flutter SDK.",
-                                                           NotificationType.WARNING);
-
-        notification.addAction(new AnAction("Dismiss") {
-          @Override
-          public void actionPerformed(@NotNull AnActionEvent event) {
-            settings.setSdkVersionOutdatedWarningAcknowledged(version.getVersionText(), false, true);
-            notification.expire();
-          }
-        });
-        Notifications.Bus.notify(notification, project);
+        Notifications.Bus.notify(createSdkVersionNotification(project, settings, version.getVersionText(), false), project);
       });
       return;
     }
@@ -360,35 +364,46 @@ public class FlutterInitializer extends FlutterProjectActivity {
       if (settings.isSdkVersionOutdatedWarningAcknowledged(version.getVersionText(), true)) return;
 
       OpenApiUtils.safeInvokeLater(() -> {
-        final Notification notification = new Notification(FlutterMessages.FLUTTER_NOTIFICATION_GROUP_ID,
-                                                           "Flutter SDK requires update",
-                                                           "Support for v" +
-                                                           version.getVersionText() +
-                                                           " of the Flutter SDK will be removed in an upcoming release of the Flutter " +
-                                                           "plugin. Consider updating to a more recent Flutter SDK.",
-                                                           NotificationType.WARNING);
-        // TODO(jwren) If we can get a URL on the Flutter website with the appropriate information, we should include it in the
-        //  notification as an action:
-        // notification.addAction(new AnAction("More Info") {
-        //  @Override
-        //  public void actionPerformed(@NotNull AnActionEvent event) {
-        //    // TODO(helin24): Update with informational URL.
-        //    BrowserLauncher.getInstance().browse("https://www.google.com", null);
-        //    settings.setSdkVersionOutdatedWarningAcknowledged(version.getVersionText(), true);
-        //    notification.expire();
-        //  }
-        //});
-
-        notification.addAction(new AnAction("Dismiss") {
-          @Override
-          public void actionPerformed(@NotNull AnActionEvent event) {
-            settings.setSdkVersionOutdatedWarningAcknowledged(version.getVersionText(), true, true);
-            notification.expire();
-          }
-        });
-        Notifications.Bus.notify(notification, project);
+        Notifications.Bus.notify(createSdkVersionNotification(project, settings, version.getVersionText(), true), project);
       });
     }
+  }
+
+  /**
+   * The warning shown for a Flutter SDK version that is no longer supported, or (with {@code isBeforeSunset}) that is about to lose
+   * support. Its "Dismiss" action reports an action event with the warning as its place.
+   */
+  @VisibleForTesting
+  static @NotNull Notification createSdkVersionNotification(@NotNull Project project,
+                                                            @NotNull FlutterSettings settings,
+                                                            @Nullable String versionText,
+                                                            boolean isBeforeSunset) {
+    final String content = isBeforeSunset
+                           ? "Support for v" +
+                             versionText +
+                             " of the Flutter SDK will be removed in an upcoming release of the Flutter " +
+                             "plugin. Consider updating to a more recent Flutter SDK."
+                           : "Support for v" +
+                             versionText +
+                             " of the Flutter SDK has been removed and we are no longer fixing issues that" +
+                             " result from this version. Consider updating to a more recent Flutter SDK.";
+    final Notification notification = new Notification(FlutterMessages.FLUTTER_NOTIFICATION_GROUP_ID,
+                                                       "Flutter SDK requires update",
+                                                       content,
+                                                       NotificationType.WARNING);
+    // TODO(jwren) If we can get a URL on the Flutter website with the appropriate information, we should include it in the
+    //  "about to lose support" notification as a "More Info" action that opens it and acknowledges the warning.
+
+    final String place = isBeforeSunset ? SDK_SUNSET_PLACE : SDK_UNSUPPORTED_PLACE;
+    notification.addAction(new AnAction("Dismiss") {
+      @Override
+      public void actionPerformed(@NotNull AnActionEvent event) {
+        Analytics.reportClick(project, AnalyticsConstants.NOTIFICATION_DISMISS_ID, place);
+        settings.setSdkVersionOutdatedWarningAcknowledged(versionText, isBeforeSunset, true);
+        notification.expire();
+      }
+    });
+    return notification;
   }
 
   private void showAndroidStudioBotNotification(@NotNull Project project) {
@@ -404,28 +419,44 @@ public class FlutterInitializer extends FlutterProjectActivity {
     if (settings.isAndroidStudioBotAcknowledged()) return;
 
     ApplicationManager.getApplication().invokeLater(() -> {
-      //noinspection DialogTitleCapitalization
-      final Notification notification = new Notification(FlutterMessages.FLUTTER_NOTIFICATION_GROUP_ID,
-                                                         "Try Gemini in Android Studio",
-                                                         "",
-                                                         NotificationType.INFORMATION);
-      notification.addAction(new AnAction("More Info") {
-        @Override
-        public void actionPerformed(@NotNull AnActionEvent event) {
-          BrowserLauncher.getInstance().browse("https://developer.android.com/gemini-in-android", null);
-          settings.setAndroidStudioBotAcknowledgedKey(true);
-          notification.expire();
-        }
-      });
-      notification.addAction(new AnAction("Dismiss") {
-        @Override
-        public void actionPerformed(@NotNull AnActionEvent event) {
-          settings.setAndroidStudioBotAcknowledgedKey(true);
-          notification.expire();
-        }
-      });
+      final Notification notification = createGeminiNotification(
+        project, settings, () -> BrowserLauncher.getInstance().browse("https://developer.android.com/gemini-in-android", null));
       Notifications.Bus.notify(notification, project);
     });
+  }
+
+  /**
+   * The "Try Gemini in Android Studio" notification. Its actions report action events with the notification as their place.
+   *
+   * @param openMoreInfo opens the web page about Gemini.
+   */
+  @VisibleForTesting
+  static @NotNull Notification createGeminiNotification(@NotNull Project project,
+                                                        @NotNull FlutterSettings settings,
+                                                        @NotNull Runnable openMoreInfo) {
+    //noinspection DialogTitleCapitalization
+    final Notification notification = new Notification(FlutterMessages.FLUTTER_NOTIFICATION_GROUP_ID,
+                                                       "Try Gemini in Android Studio",
+                                                       "",
+                                                       NotificationType.INFORMATION);
+    notification.addAction(new AnAction("More Info") {
+      @Override
+      public void actionPerformed(@NotNull AnActionEvent event) {
+        Analytics.reportClick(project, AnalyticsConstants.NOTIFICATION_LEARN_MORE_ID, GEMINI_PLACE);
+        openMoreInfo.run();
+        settings.setAndroidStudioBotAcknowledgedKey(true);
+        notification.expire();
+      }
+    });
+    notification.addAction(new AnAction("Dismiss") {
+      @Override
+      public void actionPerformed(@NotNull AnActionEvent event) {
+        Analytics.reportClick(project, AnalyticsConstants.NOTIFICATION_DISMISS_ID, GEMINI_PLACE);
+        settings.setAndroidStudioBotAcknowledgedKey(true);
+        notification.expire();
+      }
+    });
+    return notification;
   }
 
   private void initializeToolWindows(@NotNull final Project project) {
